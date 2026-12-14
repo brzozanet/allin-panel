@@ -532,7 +532,7 @@ float olderUpperWick = olderHigh - olderBodyTop
 float newerUpperWick = newerHigh - newerBodyTop
 bool swingHighStartsAtOlderCandle = olderUpperWick >= newerUpperWick
 float swingHighLevel = swingHighStartsAtOlderCandle ? olderHigh : newerHigh
-int swingHighStartTime = swingHighStartsAtOlderCandle ? olderTime : newerTime
+int swingHighStartTime = olderTime
 
 float olderBodyBottom = math.min(olderOpen, olderClose)
 float newerBodyBottom = math.min(newerOpen, newerClose)
@@ -540,7 +540,7 @@ float olderLowerWick = olderBodyBottom - olderLow
 float newerLowerWick = newerBodyBottom - newerLow
 bool swingLowStartsAtOlderCandle = olderLowerWick >= newerLowerWick
 float swingLowLevel = swingLowStartsAtOlderCandle ? olderLow : newerLow
-int swingLowStartTime = swingLowStartsAtOlderCandle ? olderTime : newerTime
+int swingLowStartTime = olderTime
 float swingHighReversalBottom = swingHighLevel - math.max(olderUpperWick, newerUpperWick)
 float swingLowReversalTop = swingLowLevel + math.max(olderLowerWick, newerLowerWick)
 
