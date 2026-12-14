@@ -259,7 +259,7 @@ drawPriceLevel(string levelName, float level, int startTime, int endTime, color 
          style = levelStyle)
 
     label levelLabel = label.new(
-         x = startTime,
+         x = endTime,
          y = level,
          text = levelName,
          xloc = xloc.bar_time,
@@ -683,7 +683,7 @@ if shouldDrawPreviousDayPrice
          previousDayPriceColor,
          previousDayPriceWidth,
          previousDayPriceStyle,
-         label.style_label_lower_left)
+         label.style_label_lower_right)
     [newDayLowLine, newDayLowLabel] = drawPriceLevel(
          "PDL",
          previousDayLow,
@@ -692,7 +692,7 @@ if shouldDrawPreviousDayPrice
          previousDayPriceColor,
          previousDayPriceWidth,
          previousDayPriceStyle,
-         label.style_label_upper_left)
+         label.style_label_upper_right)
     previousDayHighLine := newDayHighLine
     previousDayHighLabel := newDayHighLabel
     previousDayLowLine := newDayLowLine
@@ -716,7 +716,7 @@ if shouldDrawPreviousWeekPrice
          previousWeekPriceColor,
          previousWeekPriceWidth,
          previousWeekPriceStyle,
-         label.style_label_lower_left)
+         label.style_label_lower_right)
     [newWeekLowLine, newWeekLowLabel] = drawPriceLevel(
          "PWL",
          previousWeekLow,
@@ -725,7 +725,7 @@ if shouldDrawPreviousWeekPrice
          previousWeekPriceColor,
          previousWeekPriceWidth,
          previousWeekPriceStyle,
-         label.style_label_upper_left)
+         label.style_label_upper_right)
     previousWeekHighLine := newWeekHighLine
     previousWeekHighLabel := newWeekHighLabel
     previousWeekLowLine := newWeekLowLine
@@ -749,7 +749,7 @@ if shouldDrawPreviousMonthPrice
          previousMonthPriceColor,
          previousMonthPriceWidth,
          previousMonthPriceStyle,
-         label.style_label_lower_left)
+         label.style_label_lower_right)
     [newMonthLowLine, newMonthLowLabel] = drawPriceLevel(
          "PML",
          previousMonthLow,
@@ -758,7 +758,7 @@ if shouldDrawPreviousMonthPrice
          previousMonthPriceColor,
          previousMonthPriceWidth,
          previousMonthPriceStyle,
-         label.style_label_upper_left)
+         label.style_label_upper_right)
     previousMonthHighLine := newMonthHighLine
     previousMonthHighLabel := newMonthHighLabel
     previousMonthLowLine := newMonthLowLine
