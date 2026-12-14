@@ -14,9 +14,11 @@ const string SWING_GENERAL_GROUP = "Swingle H1 — ogólne"
 const string SWING_HIGH_GROUP = "Swingle H1 — Swing High"
 const string SWING_LOW_GROUP = "Swingle H1 — Swing Low"
 const string TIME_SEPARATORS_GROUP = "Separatory czasu"
+const string PREVIOUS_DAY_PRICE_GROUP = "Cena — poprzedni dzień"
+const string PREVIOUS_WEEK_PRICE_GROUP = "Cena — poprzedni tydzień"
+const string PREVIOUS_MONTH_PRICE_GROUP = "Cena — poprzedni miesiąc"
 
 const string DETECTION_TIMEFRAME = "60"
-const int DETECTION_TIMEFRAME_MILLISECONDS = 60 * 60 * 1000
 
 bool enableTarget = input.bool(
      true,
@@ -34,6 +36,12 @@ bool enableTimeSeparators = input.bool(
      true,
      title = "Włącz separatory czasu",
      tooltip = "Na interwałach do H1 rozdziela dni, na dłuższych intraday tygodnie, a od D1 do 1M miesiące.",
+     group = MODULES_GROUP)
+
+bool enablePriceLevels = input.bool(
+     true,
+     title = "Włącz Price High i Price Low",
+     tooltip = "Wyświetla PDH/PDL, PWH/PWL oraz PMH/PML z poprzednich zakończonych okresów.",
      group = MODULES_GROUP)
 
 string selectedTimeZone = input.string(
@@ -60,6 +68,14 @@ int targetLineWidth = input.int(
      title = "Grubość linii",
      group = TARGET_LINE_GROUP)
 
+int targetLineLengthDays = input.int(
+     2,
+     minval = 1,
+     maxval = 30,
+     title = "Długość linii (dni)",
+     tooltip = "Liczba dni, przez które linia celu pozostaje widoczna.",
+     group = TARGET_LINE_GROUP)
+
 string targetLineStyleInput = input.string(
      "Kropkowana",
      options = ["Ciągła", "Kreskowana", "Kropkowana"],
@@ -79,15 +95,15 @@ string targetLabelSizeInput = input.string(
      group = TARGET_LABEL_GROUP)
 
 int lineLengthBars = input.int(
-     20,
+     10,
      minval = 1,
      maxval = 500,
-     title = "Długość linii (liczba świec H1)",
-     tooltip = "Określa długość linii w godzinowych interwałach czasu.",
+     title = "Długość linii (liczba świec)",
+     tooltip = "Określa długość linii w liczbie świec aktualnie wybranego interwału.",
      group = SWING_GENERAL_GROUP)
 
 int matchingToleranceTicks = input.int(
-     1,
+     0,
      minval = 0,
      maxval = 100,
      title = "Tolerancja dopasowania (ticki)",
@@ -148,6 +164,75 @@ string timeSeparatorStyleInput = input.string(
      title = "Styl linii",
      group = TIME_SEPARATORS_GROUP)
 
+color previousDayPriceColor = input.color(
+     color.aqua,
+     title = "Kolor PDH / PDL",
+     group = PREVIOUS_DAY_PRICE_GROUP)
+
+bool enablePreviousDayPrice = input.bool(
+     true,
+     title = "Pokazuj PDH / PDL",
+     group = PREVIOUS_DAY_PRICE_GROUP)
+
+int previousDayPriceWidth = input.int(
+     1,
+     minval = 1,
+     maxval = 5,
+     title = "Grubość linii",
+     group = PREVIOUS_DAY_PRICE_GROUP)
+
+string previousDayPriceStyleInput = input.string(
+     "Kropkowana",
+     options = ["Ciągła", "Kreskowana", "Kropkowana"],
+     title = "Styl linii",
+     group = PREVIOUS_DAY_PRICE_GROUP)
+
+color previousWeekPriceColor = input.color(
+     color.orange,
+     title = "Kolor PWH / PWL",
+     group = PREVIOUS_WEEK_PRICE_GROUP)
+
+bool enablePreviousWeekPrice = input.bool(
+     true,
+     title = "Pokazuj PWH / PWL",
+     group = PREVIOUS_WEEK_PRICE_GROUP)
+
+int previousWeekPriceWidth = input.int(
+     1,
+     minval = 1,
+     maxval = 5,
+     title = "Grubość linii",
+     group = PREVIOUS_WEEK_PRICE_GROUP)
+
+string previousWeekPriceStyleInput = input.string(
+     "Kropkowana",
+     options = ["Ciągła", "Kreskowana", "Kropkowana"],
+     title = "Styl linii",
+     group = PREVIOUS_WEEK_PRICE_GROUP)
+
+color previousMonthPriceColor = input.color(
+     color.fuchsia,
+     title = "Kolor PMH / PML",
+     group = PREVIOUS_MONTH_PRICE_GROUP)
+
+bool enablePreviousMonthPrice = input.bool(
+     true,
+     title = "Pokazuj PMH / PML",
+     group = PREVIOUS_MONTH_PRICE_GROUP)
+
+int previousMonthPriceWidth = input.int(
+     1,
+     minval = 1,
+     maxval = 5,
+     title = "Grubość linii",
+     group = PREVIOUS_MONTH_PRICE_GROUP)
+
+string previousMonthPriceStyleInput = input.string(
+     "Kropkowana",
+     options = ["Ciągła", "Kreskowana", "Kropkowana"],
+     title = "Styl linii",
+     group = PREVIOUS_MONTH_PRICE_GROUP)
+
 getLineStyle(string selectedStyle) =>
     switch selectedStyle
         "Ciągła" => line.style_solid
@@ -162,11 +247,39 @@ getLabelSize(string selectedSize) =>
         "Bardzo duża" => size.huge
         => size.large
 
+drawPriceLevel(string levelName, float level, int startTime, int endTime, color levelColor, int levelWidth, string levelStyle, string labelStyle) =>
+    line levelLine = line.new(
+         x1 = startTime,
+         y1 = level,
+         x2 = endTime,
+         y2 = level,
+         xloc = xloc.bar_time,
+         color = levelColor,
+         width = levelWidth,
+         style = levelStyle)
+
+    label levelLabel = label.new(
+         x = startTime,
+         y = level,
+         text = levelName,
+         xloc = xloc.bar_time,
+         yloc = yloc.price,
+         color = color.new(levelColor, 100),
+         textcolor = levelColor,
+         style = labelStyle,
+         size = size.small,
+         textalign = text.align_left)
+
+    [levelLine, levelLabel]
+
 string targetLineStyle = getLineStyle(targetLineStyleInput)
 string targetLabelSize = getLabelSize(targetLabelSizeInput)
 string swingHighStyle = getLineStyle(swingHighStyleInput)
 string swingLowStyle = getLineStyle(swingLowStyleInput)
 string timeSeparatorStyle = getLineStyle(timeSeparatorStyleInput)
+string previousDayPriceStyle = getLineStyle(previousDayPriceStyleInput)
+string previousWeekPriceStyle = getLineStyle(previousWeekPriceStyleInput)
+string previousMonthPriceStyle = getLineStyle(previousMonthPriceStyleInput)
 
 // Moduł celu PSND.
 int barYear = year(time, selectedTimeZone)
@@ -238,7 +351,7 @@ bool isNewTradingDay = isTradingDay and (na(lastDayKey) or dayKey != lastDayKey)
 if enableTarget and isNewTradingDay
     if hasActiveDayData
         targetLevel := activeDayLow + (activeDayHigh - activeDayOpen)
-        targetEndTime := timestamp(selectedTimeZone, barYear, barMonth, barDay, 23, 59, 59)
+        targetEndTime := dayStartTime + targetLineLengthDays * 24 * 60 * 60 * 1000
         targetTouched := false
 
         if not na(targetLine)
@@ -360,7 +473,7 @@ bool swingLowStartsAtOlderCandle = olderLowerWick >= newerLowerWick
 float swingLowLevel = swingLowStartsAtOlderCandle ? olderLow : newerLow
 int swingLowStartTime = swingLowStartsAtOlderCandle ? olderTime : newerTime
 
-int lineEndOffset = lineLengthBars * DETECTION_TIMEFRAME_MILLISECONDS
+int lineEndOffset = lineLengthBars * timeframe.in_seconds() * 1000
 bool shouldDetectSwings = enableSwings and isSupportedTimeframe and isNewDetectionBar
 
 if shouldDetectSwings and isSwingHigh
@@ -408,3 +521,245 @@ if shouldDetectSwings and isSwingLow
          style = label.style_label_upper_left,
          size = size.small,
          textalign = text.align_left)
+
+// Moduł Price High i Price Low z poprzednich zakończonych okresów.
+int currentDayEndTime = request.security(
+     syminfo.tickerid,
+     "D",
+     time_close,
+     gaps = barmerge.gaps_off,
+     lookahead = barmerge.lookahead_on)
+
+int currentWeekEndTime = request.security(
+     syminfo.tickerid,
+     "W",
+     time_close,
+     gaps = barmerge.gaps_off,
+     lookahead = barmerge.lookahead_on)
+
+int currentMonthEndTime = request.security(
+     syminfo.tickerid,
+     "M",
+     time_close,
+     gaps = barmerge.gaps_off,
+     lookahead = barmerge.lookahead_on)
+
+bool isNewDayForPrice = timeframe.change("D")
+var float trackedDayHigh = na
+var float trackedDayLow = na
+var int trackedDayHighTime = na
+var int trackedDayLowTime = na
+var float previousDayHigh = na
+var float previousDayLow = na
+var int previousDayHighTime = na
+var int previousDayLowTime = na
+
+if isNewDayForPrice
+    previousDayHigh := trackedDayHigh
+    previousDayLow := trackedDayLow
+    previousDayHighTime := trackedDayHighTime
+    previousDayLowTime := trackedDayLowTime
+    trackedDayHigh := high
+    trackedDayLow := low
+    trackedDayHighTime := time
+    trackedDayLowTime := time
+else
+    if na(trackedDayHigh) or high > trackedDayHigh
+        trackedDayHigh := high
+        trackedDayHighTime := time
+    if na(trackedDayLow) or low < trackedDayLow
+        trackedDayLow := low
+        trackedDayLowTime := time
+
+bool isNewWeekForPrice = timeframe.change("W")
+var float trackedWeekHigh = na
+var float trackedWeekLow = na
+var int trackedWeekHighTime = na
+var int trackedWeekLowTime = na
+var float previousWeekHigh = na
+var float previousWeekLow = na
+var int previousWeekHighTime = na
+var int previousWeekLowTime = na
+
+if isNewWeekForPrice
+    previousWeekHigh := trackedWeekHigh
+    previousWeekLow := trackedWeekLow
+    previousWeekHighTime := trackedWeekHighTime
+    previousWeekLowTime := trackedWeekLowTime
+    trackedWeekHigh := high
+    trackedWeekLow := low
+    trackedWeekHighTime := time
+    trackedWeekLowTime := time
+else
+    if na(trackedWeekHigh) or high > trackedWeekHigh
+        trackedWeekHigh := high
+        trackedWeekHighTime := time
+    if na(trackedWeekLow) or low < trackedWeekLow
+        trackedWeekLow := low
+        trackedWeekLowTime := time
+
+bool isNewMonthForPrice = timeframe.change("M")
+var float trackedMonthHigh = na
+var float trackedMonthLow = na
+var int trackedMonthHighTime = na
+var int trackedMonthLowTime = na
+var float previousMonthHigh = na
+var float previousMonthLow = na
+var int previousMonthHighTime = na
+var int previousMonthLowTime = na
+
+if isNewMonthForPrice
+    previousMonthHigh := trackedMonthHigh
+    previousMonthLow := trackedMonthLow
+    previousMonthHighTime := trackedMonthHighTime
+    previousMonthLowTime := trackedMonthLowTime
+    trackedMonthHigh := high
+    trackedMonthLow := low
+    trackedMonthHighTime := time
+    trackedMonthLowTime := time
+else
+    if na(trackedMonthHigh) or high > trackedMonthHigh
+        trackedMonthHigh := high
+        trackedMonthHighTime := time
+    if na(trackedMonthLow) or low < trackedMonthLow
+        trackedMonthLow := low
+        trackedMonthLowTime := time
+
+bool shouldDrawPreviousDayPrice = enablePriceLevels and
+     enablePreviousDayPrice and
+     (timeframe.isintraday or timeframe.isdaily) and
+     isNewDayForPrice and
+     not na(previousDayHigh) and
+     not na(previousDayLow) and
+     not na(previousDayHighTime) and
+     not na(previousDayLowTime)
+
+bool shouldDrawPreviousWeekPrice = enablePriceLevels and
+     enablePreviousWeekPrice and
+     (timeframe.isintraday or timeframe.isdaily or timeframe.isweekly) and
+     isNewWeekForPrice and
+     not na(previousWeekHigh) and
+     not na(previousWeekLow) and
+     not na(previousWeekHighTime) and
+     not na(previousWeekLowTime)
+
+bool shouldDrawPreviousMonthPrice = enablePriceLevels and
+     enablePreviousMonthPrice and
+     not (timeframe.ismonthly and timeframe.multiplier > 1) and
+     isNewMonthForPrice and
+     not na(previousMonthHigh) and
+     not na(previousMonthLow) and
+     not na(previousMonthHighTime) and
+     not na(previousMonthLowTime)
+
+var line previousDayHighLine = na
+var line previousDayLowLine = na
+var label previousDayHighLabel = na
+var label previousDayLowLabel = na
+var line previousWeekHighLine = na
+var line previousWeekLowLine = na
+var label previousWeekHighLabel = na
+var label previousWeekLowLabel = na
+var line previousMonthHighLine = na
+var line previousMonthLowLine = na
+var label previousMonthHighLabel = na
+var label previousMonthLowLabel = na
+
+if shouldDrawPreviousDayPrice
+    if not na(previousDayHighLine)
+        previousDayHighLine.delete()
+    if not na(previousDayLowLine)
+        previousDayLowLine.delete()
+    if not na(previousDayHighLabel)
+        previousDayHighLabel.delete()
+    if not na(previousDayLowLabel)
+        previousDayLowLabel.delete()
+
+    [newDayHighLine, newDayHighLabel] = drawPriceLevel(
+         "PDH",
+         previousDayHigh,
+         previousDayHighTime,
+         currentDayEndTime,
+         previousDayPriceColor,
+         previousDayPriceWidth,
+         previousDayPriceStyle,
+         label.style_label_lower_left)
+    [newDayLowLine, newDayLowLabel] = drawPriceLevel(
+         "PDL",
+         previousDayLow,
+         previousDayLowTime,
+         currentDayEndTime,
+         previousDayPriceColor,
+         previousDayPriceWidth,
+         previousDayPriceStyle,
+         label.style_label_upper_left)
+    previousDayHighLine := newDayHighLine
+    previousDayHighLabel := newDayHighLabel
+    previousDayLowLine := newDayLowLine
+    previousDayLowLabel := newDayLowLabel
+
+if shouldDrawPreviousWeekPrice
+    if not na(previousWeekHighLine)
+        previousWeekHighLine.delete()
+    if not na(previousWeekLowLine)
+        previousWeekLowLine.delete()
+    if not na(previousWeekHighLabel)
+        previousWeekHighLabel.delete()
+    if not na(previousWeekLowLabel)
+        previousWeekLowLabel.delete()
+
+    [newWeekHighLine, newWeekHighLabel] = drawPriceLevel(
+         "PWH",
+         previousWeekHigh,
+         previousWeekHighTime,
+         currentWeekEndTime,
+         previousWeekPriceColor,
+         previousWeekPriceWidth,
+         previousWeekPriceStyle,
+         label.style_label_lower_left)
+    [newWeekLowLine, newWeekLowLabel] = drawPriceLevel(
+         "PWL",
+         previousWeekLow,
+         previousWeekLowTime,
+         currentWeekEndTime,
+         previousWeekPriceColor,
+         previousWeekPriceWidth,
+         previousWeekPriceStyle,
+         label.style_label_upper_left)
+    previousWeekHighLine := newWeekHighLine
+    previousWeekHighLabel := newWeekHighLabel
+    previousWeekLowLine := newWeekLowLine
+    previousWeekLowLabel := newWeekLowLabel
+
+if shouldDrawPreviousMonthPrice
+    if not na(previousMonthHighLine)
+        previousMonthHighLine.delete()
+    if not na(previousMonthLowLine)
+        previousMonthLowLine.delete()
+    if not na(previousMonthHighLabel)
+        previousMonthHighLabel.delete()
+    if not na(previousMonthLowLabel)
+        previousMonthLowLabel.delete()
+
+    [newMonthHighLine, newMonthHighLabel] = drawPriceLevel(
+         "PMH",
+         previousMonthHigh,
+         previousMonthHighTime,
+         currentMonthEndTime,
+         previousMonthPriceColor,
+         previousMonthPriceWidth,
+         previousMonthPriceStyle,
+         label.style_label_lower_left)
+    [newMonthLowLine, newMonthLowLabel] = drawPriceLevel(
+         "PML",
+         previousMonthLow,
+         previousMonthLowTime,
+         currentMonthEndTime,
+         previousMonthPriceColor,
+         previousMonthPriceWidth,
+         previousMonthPriceStyle,
+         label.style_label_upper_left)
+    previousMonthHighLine := newMonthHighLine
+    previousMonthHighLabel := newMonthHighLabel
+    previousMonthLowLine := newMonthLowLine
+    previousMonthLowLabel := newMonthLowLabel
