@@ -3,6 +3,7 @@ indicator(
      "ALLin PSND",
      shorttitle = "ALLin PSND",
      overlay = true,
+     max_boxes_count = 500,
      max_lines_count = 500,
      max_labels_count = 500)
 
@@ -128,6 +129,38 @@ string swingHighStyleInput = input.string(
      title = "Styl linii",
      group = SWING_HIGH_GROUP)
 
+bool showSwingHighReversal = input.bool(
+     false,
+     title = "Pokazuj Reversal Line",
+     tooltip = "Wyświetla strefę w wysokości dłuższego górnego knota świec tworzących Swing High.",
+     group = SWING_HIGH_GROUP)
+
+color swingHighReversalColor = input.color(
+     color.green,
+     title = "Kolor strefy Reversal",
+     group = SWING_HIGH_GROUP)
+
+int swingHighReversalTransparency = input.int(
+     90,
+     minval = 0,
+     maxval = 100,
+     title = "Przezroczystość strefy Reversal",
+     tooltip = "90 oznacza widoczność wypełnienia na poziomie 10%.",
+     group = SWING_HIGH_GROUP)
+
+bool swingHighReversalUseSwingLength = input.bool(
+     true,
+     title = "Długość jak linia Swing",
+     group = SWING_HIGH_GROUP)
+
+int swingHighReversalLengthBars = input.int(
+     10,
+     minval = 1,
+     maxval = 500,
+     title = "Długość strefy (liczba świec)",
+     tooltip = "Używana, gdy opcja „Długość jak linia Swing” jest wyłączona.",
+     group = SWING_HIGH_GROUP)
+
 color swingLowColor = input.color(
      color.red,
      title = "Kolor linii",
@@ -144,6 +177,38 @@ string swingLowStyleInput = input.string(
      "Kropkowana",
      options = ["Ciągła", "Kreskowana", "Kropkowana"],
      title = "Styl linii",
+     group = SWING_LOW_GROUP)
+
+bool showSwingLowReversal = input.bool(
+     false,
+     title = "Pokazuj Reversal Line",
+     tooltip = "Wyświetla strefę w wysokości dłuższego dolnego knota świec tworzących Swing Low.",
+     group = SWING_LOW_GROUP)
+
+color swingLowReversalColor = input.color(
+     color.red,
+     title = "Kolor strefy Reversal",
+     group = SWING_LOW_GROUP)
+
+int swingLowReversalTransparency = input.int(
+     90,
+     minval = 0,
+     maxval = 100,
+     title = "Przezroczystość strefy Reversal",
+     tooltip = "90 oznacza widoczność wypełnienia na poziomie 10%.",
+     group = SWING_LOW_GROUP)
+
+bool swingLowReversalUseSwingLength = input.bool(
+     true,
+     title = "Długość jak linia Swing",
+     group = SWING_LOW_GROUP)
+
+int swingLowReversalLengthBars = input.int(
+     10,
+     minval = 1,
+     maxval = 500,
+     title = "Długość strefy (liczba świec)",
+     tooltip = "Używana, gdy opcja „Długość jak linia Swing” jest wyłączona.",
      group = SWING_LOW_GROUP)
 
 color timeSeparatorColor = input.color(
@@ -461,19 +526,29 @@ bool isOlderBearish = olderClose < olderOpen
 bool isNewerBullish = newerClose > newerOpen
 bool isSwingLow = isOlderBearish and isNewerBullish and bodiesMatch
 
-float olderUpperWick = olderHigh - olderClose
-float newerUpperWick = newerHigh - newerOpen
+float olderBodyTop = math.max(olderOpen, olderClose)
+float newerBodyTop = math.max(newerOpen, newerClose)
+float olderUpperWick = olderHigh - olderBodyTop
+float newerUpperWick = newerHigh - newerBodyTop
 bool swingHighStartsAtOlderCandle = olderUpperWick >= newerUpperWick
 float swingHighLevel = swingHighStartsAtOlderCandle ? olderHigh : newerHigh
 int swingHighStartTime = swingHighStartsAtOlderCandle ? olderTime : newerTime
 
-float olderLowerWick = olderClose - olderLow
-float newerLowerWick = newerOpen - newerLow
+float olderBodyBottom = math.min(olderOpen, olderClose)
+float newerBodyBottom = math.min(newerOpen, newerClose)
+float olderLowerWick = olderBodyBottom - olderLow
+float newerLowerWick = newerBodyBottom - newerLow
 bool swingLowStartsAtOlderCandle = olderLowerWick >= newerLowerWick
 float swingLowLevel = swingLowStartsAtOlderCandle ? olderLow : newerLow
 int swingLowStartTime = swingLowStartsAtOlderCandle ? olderTime : newerTime
+float swingHighReversalBottom = swingHighLevel - math.max(olderUpperWick, newerUpperWick)
+float swingLowReversalTop = swingLowLevel + math.max(olderLowerWick, newerLowerWick)
 
 int lineEndOffset = lineLengthBars * timeframe.in_seconds() * 1000
+int swingHighReversalLength = swingHighReversalUseSwingLength ? lineLengthBars : swingHighReversalLengthBars
+int swingLowReversalLength = swingLowReversalUseSwingLength ? lineLengthBars : swingLowReversalLengthBars
+int swingHighReversalEndOffset = swingHighReversalLength * timeframe.in_seconds() * 1000
+int swingLowReversalEndOffset = swingLowReversalLength * timeframe.in_seconds() * 1000
 bool shouldDetectSwings = enableSwings and isSupportedTimeframe and isNewDetectionBar
 
 if shouldDetectSwings and isSwingHigh
@@ -499,6 +574,16 @@ if shouldDetectSwings and isSwingHigh
          size = size.small,
          textalign = text.align_left)
 
+    if showSwingHighReversal
+        box.new(
+             left = swingHighStartTime,
+             top = swingHighLevel,
+             right = swingHighStartTime + swingHighReversalEndOffset,
+             bottom = swingHighReversalBottom,
+             xloc = xloc.bar_time,
+             bgcolor = color.new(swingHighReversalColor, swingHighReversalTransparency),
+             border_width = 0)
+
 if shouldDetectSwings and isSwingLow
     line.new(
          x1 = swingLowStartTime,
@@ -521,6 +606,16 @@ if shouldDetectSwings and isSwingLow
          style = label.style_label_upper_left,
          size = size.small,
          textalign = text.align_left)
+
+    if showSwingLowReversal
+        box.new(
+             left = swingLowStartTime,
+             top = swingLowReversalTop,
+             right = swingLowStartTime + swingLowReversalEndOffset,
+             bottom = swingLowLevel,
+             xloc = xloc.bar_time,
+             bgcolor = color.new(swingLowReversalColor, swingLowReversalTransparency),
+             border_width = 0)
 
 // Moduł Price High i Price Low z poprzednich zakończonych okresów.
 int currentDayEndTime = request.security(
