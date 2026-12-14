@@ -175,8 +175,6 @@ int barDay = dayofmonth(time, selectedTimeZone)
 int dayKey = barYear * 10000 + barMonth * 100 + barDay
 int dayStartTime = timestamp(selectedTimeZone, barYear, barMonth, barDay, 0, 0, 0)
 int monthKey = barYear * 100 + barMonth
-int monthStartTime = timestamp(selectedTimeZone, barYear, barMonth, 1, 0, 0, 0)
-
 // Moduł separatorów czasu.
 bool isDailySeparatorMode = timeframe.isintraday and timeframe.in_seconds() <= timeframe.in_seconds("60")
 bool isWeeklySeparatorMode = timeframe.isintraday and timeframe.in_seconds() > timeframe.in_seconds("60")
@@ -184,19 +182,28 @@ bool isMonthlySeparatorMode = timeframe.isdaily or timeframe.isweekly or timefra
 
 var int lastSeparatorDayKey = na
 var int lastSeparatorMonthKey = na
+var line lastTimeSeparatorLine = na
+var int lastSeparatorStartTime = na
 
 bool isNewSeparatorDay = not na(lastSeparatorDayKey) and dayKey != lastSeparatorDayKey
 bool isNewSeparatorMonth = not na(lastSeparatorMonthKey) and monthKey != lastSeparatorMonthKey
 bool isMondaySeparator = isNewSeparatorDay and dayofweek(time, selectedTimeZone) == dayofweek.monday
-bool shouldDrawTimeSeparator = isDailySeparatorMode and isNewSeparatorDay or
+bool isRegularDailyBoundary = isNewSeparatorDay and dayofweek(time, selectedTimeZone) != dayofweek.sunday
+bool shouldDrawTimeSeparator = isDailySeparatorMode and isRegularDailyBoundary or
      isWeeklySeparatorMode and isMondaySeparator or
      isMonthlySeparatorMode and isNewSeparatorMonth
-int separatorStartTime = isMonthlySeparatorMode ? monthStartTime : dayStartTime
+int separatorStartTime = isMonthlySeparatorMode ? time : dayStartTime
 float separatorBottom = low
 float separatorTop = high > low ? high : high + syminfo.mintick
+bool shouldReplaceNearbySeparator = isDailySeparatorMode and
+     not na(lastSeparatorStartTime) and
+     math.abs(separatorStartTime - lastSeparatorStartTime) < 2 * 60 * 60 * 1000
 
 if enableTimeSeparators and shouldDrawTimeSeparator
-    line.new(
+    if shouldReplaceNearbySeparator and not na(lastTimeSeparatorLine)
+        lastTimeSeparatorLine.delete()
+
+    lastTimeSeparatorLine := line.new(
          x1 = separatorStartTime,
          y1 = separatorBottom,
          x2 = separatorStartTime,
@@ -206,6 +213,7 @@ if enableTimeSeparators and shouldDrawTimeSeparator
          color = timeSeparatorColor,
          width = timeSeparatorWidth,
          style = timeSeparatorStyle)
+    lastSeparatorStartTime := separatorStartTime
 
 lastSeparatorDayKey := dayKey
 lastSeparatorMonthKey := monthKey
