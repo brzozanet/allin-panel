@@ -1,0 +1,29 @@
+# System operacyjny (Windows / macOS / Linux)
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# VS Code - zachowaj tylko współdzielone ustawienia projektu
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# Lokalne eksperymenty AI, historia edytora i prywatne notatki
+.history/
+*.log
+scratchpad/
+private/
+screenshots/
+
+# Eksporty danych i kopie robocze
+*.csv
+*.tmp
+*.bak
+*.orig
+~$*
+
+# Zależności i sekrety lokalnego środowiska
+node_modules/
+.env
+.env.*
+!.env.example
