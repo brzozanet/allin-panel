@@ -1,0 +1,402 @@
+//@version=6
+indicator(
+     "ALLin PSND",
+     shorttitle = "ALLin PSND",
+     overlay = true,
+     max_lines_count = 500,
+     max_labels_count = 500)
+
+const string MODULES_GROUP = "Moduły"
+const string TARGET_DAY_GROUP = "Cel PSND — dzień"
+const string TARGET_LINE_GROUP = "Cel PSND — linia"
+const string TARGET_LABEL_GROUP = "Cel PSND — etykieta"
+const string SWING_GENERAL_GROUP = "Swingle H1 — ogólne"
+const string SWING_HIGH_GROUP = "Swingle H1 — Swing High"
+const string SWING_LOW_GROUP = "Swingle H1 — Swing Low"
+const string TIME_SEPARATORS_GROUP = "Separatory czasu"
+
+const string DETECTION_TIMEFRAME = "60"
+const int DETECTION_TIMEFRAME_MILLISECONDS = 60 * 60 * 1000
+
+bool enableTarget = input.bool(
+     true,
+     title = "Włącz cel PSND",
+     tooltip = "Wyświetla linię celu wyznaczaną na podstawie poprzedniego dnia.",
+     group = MODULES_GROUP)
+
+bool enableSwings = input.bool(
+     true,
+     title = "Włącz Swing High i Swing Low",
+     tooltip = "Wykrywa i rysuje swingle na podstawie zakończonych świec H1.",
+     group = MODULES_GROUP)
+
+bool enableTimeSeparators = input.bool(
+     true,
+     title = "Włącz separatory czasu",
+     tooltip = "Na interwałach do H1 rozdziela dni, na dłuższych intraday tygodnie, a od D1 do 1M miesiące.",
+     group = MODULES_GROUP)
+
+string selectedTimeZone = input.string(
+     "Europe/Warsaw",
+     title = "Strefa czasowa IANA",
+     tooltip = "Wpisz strefę IANA, np. Europe/Warsaw, Etc/UTC, America/New_York lub Asia/Tokyo.",
+     group = TARGET_DAY_GROUP)
+
+color targetLineColor = input.color(
+     color.yellow,
+     title = "Kolor linii",
+     group = TARGET_LINE_GROUP)
+
+color achievedTargetColor = input.color(
+     color.green,
+     title = "Kolor po zrealizowaniu",
+     tooltip = "Kolor linii i etykiety po dotknięciu celu.",
+     group = TARGET_LINE_GROUP)
+
+int targetLineWidth = input.int(
+     2,
+     minval = 1,
+     maxval = 5,
+     title = "Grubość linii",
+     group = TARGET_LINE_GROUP)
+
+string targetLineStyleInput = input.string(
+     "Kropkowana",
+     options = ["Ciągła", "Kreskowana", "Kropkowana"],
+     title = "Styl linii",
+     group = TARGET_LINE_GROUP)
+
+bool showTargetLabel = input.bool(
+     true,
+     title = "Pokazuj etykietę celu",
+     tooltip = "Etykieta pokazuje cenę celu i informację, czy cena ją dotknęła.",
+     group = TARGET_LABEL_GROUP)
+
+string targetLabelSizeInput = input.string(
+     "Normalna",
+     options = ["Bardzo mała", "Mała", "Normalna", "Duża", "Bardzo duża"],
+     title = "Wielkość tekstu",
+     group = TARGET_LABEL_GROUP)
+
+int lineLengthBars = input.int(
+     20,
+     minval = 1,
+     maxval = 500,
+     title = "Długość linii (liczba świec H1)",
+     tooltip = "Określa długość linii w godzinowych interwałach czasu.",
+     group = SWING_GENERAL_GROUP)
+
+int matchingToleranceTicks = input.int(
+     1,
+     minval = 0,
+     maxval = 100,
+     title = "Tolerancja dopasowania (ticki)",
+     tooltip = "Maksymalna różnica między close pierwszej świecy H1 i open drugiej świecy H1. Wartość 0 oznacza dokładne porównanie.",
+     group = SWING_GENERAL_GROUP)
+
+color swingHighColor = input.color(
+     color.green,
+     title = "Kolor linii",
+     group = SWING_HIGH_GROUP)
+
+int swingHighWidth = input.int(
+     1,
+     minval = 1,
+     maxval = 5,
+     title = "Grubość linii",
+     group = SWING_HIGH_GROUP)
+
+string swingHighStyleInput = input.string(
+     "Kropkowana",
+     options = ["Ciągła", "Kreskowana", "Kropkowana"],
+     title = "Styl linii",
+     group = SWING_HIGH_GROUP)
+
+color swingLowColor = input.color(
+     color.red,
+     title = "Kolor linii",
+     group = SWING_LOW_GROUP)
+
+int swingLowWidth = input.int(
+     1,
+     minval = 1,
+     maxval = 5,
+     title = "Grubość linii",
+     group = SWING_LOW_GROUP)
+
+string swingLowStyleInput = input.string(
+     "Kropkowana",
+     options = ["Ciągła", "Kreskowana", "Kropkowana"],
+     title = "Styl linii",
+     group = SWING_LOW_GROUP)
+
+color timeSeparatorColor = input.color(
+     color.gray,
+     title = "Kolor linii",
+     group = TIME_SEPARATORS_GROUP)
+
+int timeSeparatorWidth = input.int(
+     1,
+     minval = 1,
+     maxval = 5,
+     title = "Grubość linii",
+     group = TIME_SEPARATORS_GROUP)
+
+string timeSeparatorStyleInput = input.string(
+     "Kropkowana",
+     options = ["Ciągła", "Kreskowana", "Kropkowana"],
+     title = "Styl linii",
+     group = TIME_SEPARATORS_GROUP)
+
+getLineStyle(string selectedStyle) =>
+    switch selectedStyle
+        "Ciągła" => line.style_solid
+        "Kreskowana" => line.style_dashed
+        => line.style_dotted
+
+getLabelSize(string selectedSize) =>
+    switch selectedSize
+        "Bardzo mała" => size.auto
+        "Mała" => size.tiny
+        "Normalna" => size.small
+        "Bardzo duża" => size.huge
+        => size.large
+
+string targetLineStyle = getLineStyle(targetLineStyleInput)
+string targetLabelSize = getLabelSize(targetLabelSizeInput)
+string swingHighStyle = getLineStyle(swingHighStyleInput)
+string swingLowStyle = getLineStyle(swingLowStyleInput)
+string timeSeparatorStyle = getLineStyle(timeSeparatorStyleInput)
+
+// Moduł celu PSND.
+int barYear = year(time, selectedTimeZone)
+int barMonth = month(time, selectedTimeZone)
+int barDay = dayofmonth(time, selectedTimeZone)
+int dayKey = barYear * 10000 + barMonth * 100 + barDay
+int dayStartTime = timestamp(selectedTimeZone, barYear, barMonth, barDay, 0, 0, 0)
+int monthKey = barYear * 100 + barMonth
+int monthStartTime = timestamp(selectedTimeZone, barYear, barMonth, 1, 0, 0, 0)
+
+// Moduł separatorów czasu.
+bool isDailySeparatorMode = timeframe.isintraday and timeframe.in_seconds() <= timeframe.in_seconds("60")
+bool isWeeklySeparatorMode = timeframe.isintraday and timeframe.in_seconds() > timeframe.in_seconds("60")
+bool isMonthlySeparatorMode = timeframe.isdaily or timeframe.isweekly or timeframe.ismonthly and timeframe.multiplier == 1
+
+var int lastSeparatorDayKey = na
+var int lastSeparatorMonthKey = na
+
+bool isNewSeparatorDay = not na(lastSeparatorDayKey) and dayKey != lastSeparatorDayKey
+bool isNewSeparatorMonth = not na(lastSeparatorMonthKey) and monthKey != lastSeparatorMonthKey
+bool isMondaySeparator = isNewSeparatorDay and dayofweek(time, selectedTimeZone) == dayofweek.monday
+bool shouldDrawTimeSeparator = isDailySeparatorMode and isNewSeparatorDay or
+     isWeeklySeparatorMode and isMondaySeparator or
+     isMonthlySeparatorMode and isNewSeparatorMonth
+int separatorStartTime = isMonthlySeparatorMode ? monthStartTime : dayStartTime
+float separatorBottom = low
+float separatorTop = high > low ? high : high + syminfo.mintick
+
+if enableTimeSeparators and shouldDrawTimeSeparator
+    line.new(
+         x1 = separatorStartTime,
+         y1 = separatorBottom,
+         x2 = separatorStartTime,
+         y2 = separatorTop,
+         xloc = xloc.bar_time,
+         extend = extend.both,
+         color = timeSeparatorColor,
+         width = timeSeparatorWidth,
+         style = timeSeparatorStyle)
+
+lastSeparatorDayKey := dayKey
+lastSeparatorMonthKey := monthKey
+
+var int lastDayKey = na
+var float activeDayOpen = na
+var float activeDayHigh = na
+var float activeDayLow = na
+var bool hasActiveDayData = false
+
+var line targetLine = na
+var label targetLabel = na
+
+var float targetLevel = na
+var bool targetTouched = false
+var int targetEndTime = na
+
+int barDayOfWeek = dayofweek(time, selectedTimeZone)
+bool isTradingDay = barDayOfWeek != dayofweek.saturday and barDayOfWeek != dayofweek.sunday
+bool isNewTradingDay = isTradingDay and (na(lastDayKey) or dayKey != lastDayKey)
+
+if enableTarget and isNewTradingDay
+    if hasActiveDayData
+        targetLevel := activeDayLow + (activeDayHigh - activeDayOpen)
+        targetEndTime := timestamp(selectedTimeZone, barYear, barMonth, barDay, 23, 59, 59)
+        targetTouched := false
+
+        if not na(targetLine)
+            targetLine.delete()
+
+        targetLine := line.new(
+             x1 = dayStartTime,
+             y1 = targetLevel,
+             x2 = targetEndTime,
+             y2 = targetLevel,
+             xloc = xloc.bar_time,
+             color = targetLineColor,
+             width = targetLineWidth,
+             style = targetLineStyle)
+
+        if not na(targetLabel)
+            targetLabel.delete()
+            targetLabel := na
+
+        if showTargetLabel
+            targetLabel := label.new(
+                 x = targetEndTime,
+                 y = targetLevel,
+                 text = "CEL: " + str.tostring(targetLevel, format.mintick),
+                 xloc = xloc.bar_time,
+                 yloc = yloc.price,
+                 color = color.new(targetLineColor, 70),
+                 textcolor = targetLineColor,
+                 style = label.style_label_left,
+                 size = targetLabelSize)
+
+    activeDayOpen := open
+    activeDayHigh := high
+    activeDayLow := low
+    hasActiveDayData := true
+    lastDayKey := dayKey
+else if enableTarget and isTradingDay
+    activeDayHigh := math.max(activeDayHigh, high)
+    activeDayLow := math.min(activeDayLow, low)
+
+if enableTarget and isTradingDay
+    hasActiveDayData := true
+
+    if not targetTouched and not na(targetLine) and not na(targetLevel)
+        if high >= targetLevel and low <= targetLevel
+            targetTouched := true
+            targetEndTime := time
+            targetLine.set_x2(targetEndTime)
+            targetLine.set_color(achievedTargetColor)
+
+            if not na(targetLabel)
+                targetLabel.delete()
+                targetLabel := na
+
+            if showTargetLabel
+                targetLabel := label.new(
+                     x = targetEndTime,
+                     y = targetLevel,
+                     text = "CEL: " + str.tostring(targetLevel, format.mintick) + " • ZREALIZOWANY",
+                     xloc = xloc.bar_time,
+                     yloc = yloc.price,
+                     color = color.new(achievedTargetColor, 70),
+                     textcolor = achievedTargetColor,
+                     style = label.style_label_left,
+                     size = targetLabelSize)
+
+// Moduł Swing High i Swing Low na zakończonych świecach H1.
+[
+     olderOpen,
+     olderHigh,
+     olderLow,
+     olderClose,
+     olderTime,
+     newerOpen,
+     newerHigh,
+     newerLow,
+     newerClose,
+     newerTime
+] = request.security(
+     syminfo.tickerid,
+     DETECTION_TIMEFRAME,
+     [
+          open[2],
+          high[2],
+          low[2],
+          close[2],
+          time[2],
+          open[1],
+          high[1],
+          low[1],
+          close[1],
+          time[1]
+     ],
+     gaps = barmerge.gaps_off,
+     lookahead = barmerge.lookahead_on)
+
+bool isSupportedTimeframe = timeframe.isintraday and timeframe.in_seconds() <= timeframe.in_seconds(DETECTION_TIMEFRAME)
+bool isNewDetectionBar = timeframe.change(DETECTION_TIMEFRAME)
+float matchingTolerance = matchingToleranceTicks * syminfo.mintick
+bool bodiesMatch = math.abs(olderClose - newerOpen) <= matchingTolerance
+
+bool isOlderBullish = olderClose > olderOpen
+bool isNewerBearish = newerClose < newerOpen
+bool isSwingHigh = isOlderBullish and isNewerBearish and bodiesMatch
+
+bool isOlderBearish = olderClose < olderOpen
+bool isNewerBullish = newerClose > newerOpen
+bool isSwingLow = isOlderBearish and isNewerBullish and bodiesMatch
+
+float olderUpperWick = olderHigh - olderClose
+float newerUpperWick = newerHigh - newerOpen
+bool swingHighStartsAtOlderCandle = olderUpperWick >= newerUpperWick
+float swingHighLevel = swingHighStartsAtOlderCandle ? olderHigh : newerHigh
+int swingHighStartTime = swingHighStartsAtOlderCandle ? olderTime : newerTime
+
+float olderLowerWick = olderClose - olderLow
+float newerLowerWick = newerOpen - newerLow
+bool swingLowStartsAtOlderCandle = olderLowerWick >= newerLowerWick
+float swingLowLevel = swingLowStartsAtOlderCandle ? olderLow : newerLow
+int swingLowStartTime = swingLowStartsAtOlderCandle ? olderTime : newerTime
+
+int lineEndOffset = lineLengthBars * DETECTION_TIMEFRAME_MILLISECONDS
+bool shouldDetectSwings = enableSwings and isSupportedTimeframe and isNewDetectionBar
+
+if shouldDetectSwings and isSwingHigh
+    line.new(
+         x1 = swingHighStartTime,
+         y1 = swingHighLevel,
+         x2 = swingHighStartTime + lineEndOffset,
+         y2 = swingHighLevel,
+         xloc = xloc.bar_time,
+         color = swingHighColor,
+         width = swingHighWidth,
+         style = swingHighStyle)
+
+    label.new(
+         x = swingHighStartTime,
+         y = swingHighLevel,
+         text = "SWING HIGH",
+         xloc = xloc.bar_time,
+         yloc = yloc.price,
+         color = color.new(swingHighColor, 100),
+         textcolor = swingHighColor,
+         style = label.style_label_lower_left,
+         size = size.small,
+         textalign = text.align_left)
+
+if shouldDetectSwings and isSwingLow
+    line.new(
+         x1 = swingLowStartTime,
+         y1 = swingLowLevel,
+         x2 = swingLowStartTime + lineEndOffset,
+         y2 = swingLowLevel,
+         xloc = xloc.bar_time,
+         color = swingLowColor,
+         width = swingLowWidth,
+         style = swingLowStyle)
+
+    label.new(
+         x = swingLowStartTime,
+         y = swingLowLevel,
+         text = "SWING LOW",
+         xloc = xloc.bar_time,
+         yloc = yloc.price,
+         color = color.new(swingLowColor, 100),
+         textcolor = swingLowColor,
+         style = label.style_label_upper_left,
+         size = size.small,
+         textalign = text.align_left)
