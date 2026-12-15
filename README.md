@@ -1,8 +1,8 @@
 # 🅰️ ALLin Panel (unofficial)
 
-Wskaźnik typu overlay dla TradingView napisany w Pine Script v6. Zestawia w
-jednym narzędziu cel PSND, lokalne swingi H1, separatory czasu oraz poziomy
-cenowe z poprzednich okresów.
+Wskaźnik typu overlay dla TradingView napisany w Pine Script v6. Zestawia w jednym narzędziu cel PSND, lokalne swingi H1, separatory czasu oraz poziomy cenowe z poprzednich okresów.
+
+Jest to wskaźnik zbudowany dla wykorzystania na własny użytek, powstały jako konsekwencja uczestnictwa autora wskaźnika w mentoring ALLinTraders i nie może być traktowany jako oficjalne narzędzie ALLinTraders, chyba że zostanie do tego autoryzowany.
 
 ## Funkcjonalności
 
