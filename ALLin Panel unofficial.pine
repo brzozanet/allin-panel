@@ -1,7 +1,7 @@
 //@version=6
 indicator(
-     "ALLin PSND",
-     shorttitle = "ALLin PSND",
+     "ALLin Panel (unofficial) [brzozanet]",
+     shorttitle = "ALLin Panel (unofficial)",
      overlay = true,
      max_boxes_count = 500,
      max_lines_count = 500,
