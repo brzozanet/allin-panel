@@ -30,7 +30,7 @@ bool enableTarget = input.bool(
 bool enableSwings = input.bool(
      true,
      title = "Włącz Swing High i Swing Low",
-     tooltip = "Wykrywa i rysuje swingle na podstawie zakończonych świec H1.",
+     tooltip = "Wykrywa i rysuje swingi na podstawie zakończonych świec H1.",
      group = MODULES_GROUP)
 
 bool enableTimeSeparators = input.bool(
