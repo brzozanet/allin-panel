@@ -8,7 +8,7 @@ indicator(
      max_labels_count = 500)
 
 const string MODULES_GROUP = "Moduły"
-const string TARGET_DAY_GROUP = "Cel PSND — dzień"
+const string TIME_ZONE_GROUP = "Czas — strefa"
 const string TARGET_LINE_GROUP = "Cel PSND — linia"
 const string TARGET_LABEL_GROUP = "Cel PSND — etykieta"
 const string SWING_GENERAL_GROUP = "Swingi H1 — ogólne"
@@ -55,8 +55,8 @@ bool enableAtrAdr = input.bool(
 string selectedTimeZone = input.string(
      "Europe/Warsaw",
      title = "Strefa czasowa IANA",
-     tooltip = "Wpisz strefę IANA, np. Europe/Warsaw, Etc/UTC, America/New_York lub Asia/Tokyo.",
-     group = TARGET_DAY_GROUP)
+     tooltip = "Wspólna strefa dla celu PSND, separatorów czasu i obliczeń ATR/ADR. Wpisz np. Europe/Warsaw, Etc/UTC, America/New_York lub Asia/Tokyo.",
+     group = TIME_ZONE_GROUP)
 
 color targetLineColor = input.color(
      color.yellow,
@@ -370,10 +370,19 @@ getPipSize() =>
         1.0
 
 formatPipValue(float value) =>
-    na(value) ? "n/d" : str.tostring(value, "#.##") + " pipsów"
+    na(value) ? "n/d" : str.tostring(value, "#.##") + " pips"
 
 formatPercentValue(float value) =>
     na(value) ? "n/d" : str.tostring(value, "#.##") + "%"
+
+addRangeSample(array<float> samples, float sample, int maxSamples) =>
+    if not na(sample)
+        samples.push(sample)
+        if samples.size() > maxSamples
+            samples.shift()
+
+getRangeAverage(array<float> samples, int sampleCount) =>
+    samples.size() >= sampleCount ? samples.avg() : na
 
 drawPriceLevel(string levelName, float level, int startTime, int endTime, color levelColor, int levelWidth, string levelStyle, string labelStyle) =>
     line levelLine = line.new(
@@ -432,8 +441,7 @@ var int lastSeparatorStartTime = na
 bool isNewSeparatorDay = not na(lastSeparatorDayKey) and dayKey != lastSeparatorDayKey
 bool isNewSeparatorMonth = not na(lastSeparatorMonthKey) and monthKey != lastSeparatorMonthKey
 bool isMondaySeparator = isNewSeparatorDay and dayofweek(time, selectedTimeZone) == dayofweek.monday
-bool isRegularDailyBoundary = isNewSeparatorDay and dayofweek(time, selectedTimeZone) != dayofweek.sunday
-bool shouldDrawTimeSeparator = isDailySeparatorMode and isRegularDailyBoundary or
+bool shouldDrawTimeSeparator = isDailySeparatorMode and isNewSeparatorDay or
      isWeeklySeparatorMode and isMondaySeparator or
      isMonthlySeparatorMode and isNewSeparatorMonth
 int separatorStartTime = isMonthlySeparatorMode ? time : dayStartTime
@@ -466,7 +474,11 @@ var int lastDayKey = na
 var float activeDayOpen = na
 var float activeDayHigh = na
 var float activeDayLow = na
+var float activeDayClose = na
 var bool hasActiveDayData = false
+var float previousCompletedDayClose = na
+var array<float> atrRangeSamples = array.new<float>()
+var array<float> adrRangeSamples = array.new<float>()
 
 var line targetLine = na
 var label targetLabel = na
@@ -475,57 +487,69 @@ var float targetLevel = na
 var bool targetTouched = false
 var int targetEndTime = na
 
-int barDayOfWeek = dayofweek(time, selectedTimeZone)
-bool isTradingDay = barDayOfWeek != dayofweek.saturday and barDayOfWeek != dayofweek.sunday
-bool isNewTradingDay = isTradingDay and (na(lastDayKey) or dayKey != lastDayKey)
+bool isNewCalendarDay = na(lastDayKey) or dayKey != lastDayKey
 
-if enableTarget and isNewTradingDay
+if isNewCalendarDay
     if hasActiveDayData
-        targetLevel := activeDayLow + (activeDayHigh - activeDayOpen)
-        targetEndTime := dayStartTime + targetLineLengthDays * 24 * 60 * 60 * 1000
-        targetTouched := false
+        float completedDailyRange = activeDayHigh - activeDayLow
+        float completedTrueRange = na(previousCompletedDayClose) ? completedDailyRange :
+             math.max(
+                 completedDailyRange,
+                 math.abs(activeDayHigh - previousCompletedDayClose),
+                 math.abs(activeDayLow - previousCompletedDayClose))
+        addRangeSample(atrRangeSamples, completedTrueRange, atrPeriod)
+        addRangeSample(adrRangeSamples, completedDailyRange, adrPeriod)
+        previousCompletedDayClose := activeDayClose
 
-        if not na(targetLine)
-            targetLine.delete()
+        if enableTarget
+            targetLevel := activeDayLow + (activeDayHigh - activeDayOpen)
+            targetEndTime := dayStartTime + targetLineLengthDays * 24 * 60 * 60 * 1000
+            targetTouched := false
 
-        targetLine := line.new(
-             x1 = dayStartTime,
-             y1 = targetLevel,
-             x2 = targetEndTime,
-             y2 = targetLevel,
-             xloc = xloc.bar_time,
-             color = targetLineColor,
-             width = targetLineWidth,
-             style = targetLineStyle)
+            if not na(targetLine)
+                targetLine.delete()
 
-        if not na(targetLabel)
-            targetLabel.delete()
-            targetLabel := na
-
-        if showTargetLabel
-            targetLabel := label.new(
-                 x = targetEndTime,
-                 y = targetLevel,
-                 text = "CEL: " + str.tostring(targetLevel, format.mintick),
+            targetLine := line.new(
+                 x1 = dayStartTime,
+                 y1 = targetLevel,
+                 x2 = targetEndTime,
+                 y2 = targetLevel,
                  xloc = xloc.bar_time,
-                 yloc = yloc.price,
-                 color = color.new(targetLineColor, 70),
-                 textcolor = targetLineColor,
-                 style = label.style_label_left,
-                 size = targetLabelSize)
+                 color = targetLineColor,
+                 width = targetLineWidth,
+                 style = targetLineStyle)
+
+            if not na(targetLabel)
+                targetLabel.delete()
+                targetLabel := na
+
+            if showTargetLabel
+                targetLabel := label.new(
+                     x = targetEndTime,
+                     y = targetLevel,
+                     text = "CEL: " + str.tostring(targetLevel, format.mintick),
+                     xloc = xloc.bar_time,
+                     yloc = yloc.price,
+                     color = color.new(targetLineColor, 70),
+                     textcolor = targetLineColor,
+                     style = label.style_label_left,
+                     size = targetLabelSize)
 
     activeDayOpen := open
     activeDayHigh := high
     activeDayLow := low
+    activeDayClose := close
     hasActiveDayData := true
     lastDayKey := dayKey
-else if enableTarget and isTradingDay
+else
     activeDayHigh := math.max(activeDayHigh, high)
     activeDayLow := math.min(activeDayLow, low)
+    activeDayClose := close
 
-if enableTarget and isTradingDay
-    hasActiveDayData := true
+float averageTrueRange = getRangeAverage(atrRangeSamples, atrPeriod)
+float averageDailyRange = getRangeAverage(adrRangeSamples, adrPeriod)
 
+if enableTarget
     if not targetTouched and not na(targetLine) and not na(targetLevel)
         if high >= targetLevel and low <= targetLevel
             targetTouched := true
@@ -925,34 +949,17 @@ if shouldDrawPreviousMonthPrice
     previousMonthLowLine := newMonthLowLine
     previousMonthLowLabel := newMonthLowLabel
 
-// Moduł ATR & ADR na zakończonych świecach dziennych.
-[
-     averageTrueRange,
-     averageDailyRange,
-     currentDailyHigh,
-     currentDailyLow,
-     previousDailyClose
-] = request.security(
-     syminfo.tickerid,
-     "D",
-     [
-          ta.sma(ta.tr(true), atrPeriod)[1],
-          ta.sma(high - low, adrPeriod)[1],
-          high,
-          low,
-          close[1]
-     ],
-     gaps = barmerge.gaps_off,
-     lookahead = barmerge.lookahead_off)
-
-float currentDailyRangePips = not na(currentDailyHigh) and not na(currentDailyLow) ?
-     (currentDailyHigh - currentDailyLow) / pipSize : na
+// Moduł ATR & ADR na zakończonych dniach kalendarzowych w wybranej strefie czasowej.
+float currentDailyRange = hasActiveDayData ? activeDayHigh - activeDayLow : na
+float currentDailyRangePips = not na(currentDailyRange) ? currentDailyRange / pipSize : na
 float averageTrueRangePips = not na(averageTrueRange) ? averageTrueRange / pipSize : na
 float averageDailyRangePips = not na(averageDailyRange) ? averageDailyRange / pipSize : na
-float currentTrueRange = math.max(
-     currentDailyHigh - currentDailyLow,
-     math.abs(currentDailyHigh - previousDailyClose),
-     math.abs(currentDailyLow - previousDailyClose))
+float currentTrueRange = na(currentDailyRange) ? na :
+     na(previousCompletedDayClose) ? currentDailyRange :
+         math.max(
+             currentDailyRange,
+             math.abs(activeDayHigh - previousCompletedDayClose),
+             math.abs(activeDayLow - previousCompletedDayClose))
 float atrPercent = not na(currentTrueRange) and not na(averageTrueRangePips) and averageTrueRangePips > 0 ?
      (currentTrueRange / pipSize) / averageTrueRangePips * 100.0 : na
 float adrPercent = not na(currentDailyRangePips) and not na(averageDailyRangePips) and averageDailyRangePips > 0 ?
@@ -975,35 +982,35 @@ if barstate.islast
         atrAdrTable.cell(
              column = 0,
              row = 1,
-             text = "  RUCH: " + formatPipValue(currentDailyRangePips) + "  ",
+             text = "  RNG • " + formatPipValue(currentDailyRangePips) + "  ",
              text_color = atrAdrTableTextColor,
              text_halign = text.align_left,
              text_size = size.normal)
         atrAdrTable.cell(
              column = 0,
              row = 2,
-             text = "  ATR: " + formatPipValue(averageTrueRangePips) + "  ",
+             text = "  ATR • " + formatPipValue(averageTrueRangePips) + "  ",
              text_color = atrAdrTableTextColor,
              text_halign = text.align_left,
              text_size = size.normal)
         atrAdrTable.cell(
              column = 0,
              row = 3,
-             text = "  ADR: " + formatPipValue(averageDailyRangePips) + "  ",
+             text = "  ADR • " + formatPipValue(averageDailyRangePips) + "  ",
              text_color = atrAdrTableTextColor,
              text_halign = text.align_left,
              text_size = size.normal)
         atrAdrTable.cell(
              column = 0,
              row = 4,
-             text = (isAtrLimitExceeded ? "  ⚠️ ATR%: " : "  ATR%: ") + formatPercentValue(atrPercent) + "  ",
+             text = (isAtrLimitExceeded ? "  ⚠️ ATR% • " : "  ATR% • ") + formatPercentValue(atrPercent) + "  ",
              text_color = isAtrLimitExceeded ? color.yellow : atrAdrTableTextColor,
              text_halign = text.align_left,
              text_size = size.normal)
         atrAdrTable.cell(
              column = 0,
              row = 5,
-             text = (isAdrLimitExceeded ? "  ⚠️ ADR%: " : "  ADR%: ") + formatPercentValue(adrPercent) + "  ",
+             text = (isAdrLimitExceeded ? "  ⚠️ ADR% • " : "  ADR% • ") + formatPercentValue(adrPercent) + "  ",
              text_color = isAdrLimitExceeded ? color.yellow : atrAdrTableTextColor,
              text_halign = text.align_left,
              text_size = size.normal)

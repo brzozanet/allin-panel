@@ -29,8 +29,9 @@ zarejestrowanego dnia roboczego:
 cel = minimum poprzedniego dnia + (maksimum poprzedniego dnia - otwarcie poprzedniego dnia)
 ```
 
-Moduł uwzględnia dni od poniedziałku do piątku według wybranej strefy czasowej
-IANA. Etykieta pokazuje cenę celu pozycjonowaną z dokładnością ticka instrumentu.
+Moduł wyznacza granicę dnia według wspólnej strefy czasowej IANA. Na rynkach bez
+notowań weekendowych pierwszy nowy dzień z danymi korzysta z ostatniego dostępnego
+dnia handlowego. Etykieta pokazuje cenę celu z dokładnością ticka instrumentu.
 
 Linia:
 
@@ -71,8 +72,8 @@ Pionowe separatory zmieniają zakres podziału zależnie od interwału:
 | intraday powyżej `H1` | tygodnie |
 | `D1`, `W1`, `1M` | miesiące |
 
-Daty dzienne i tygodniowe są wyznaczane w wybranej strefie IANA. Kolor, styl
-i grubość separatorów są konfigurowalne.
+Granice dni oraz tygodni są wyznaczane w tej samej strefie IANA co cel PSND
+i moduł ATR/ADR. Kolor, styl i grubość separatorów są konfigurowalne.
 
 ## Poziomy z poprzednich okresów
 
@@ -92,8 +93,9 @@ można włączać osobno oraz konfigurować ich kolor, grubość i styl.
 
 ## ATR & ADR
 
-Moduł pobiera zakończone wartości z dziennego timeframe, a bieżący dzień jest
-aktualizowany podczas sesji.
+Moduł rozlicza dni kalendarzowe według wspólnej strefy czasowej IANA ustawionej
+dla całego wskaźnika. Bieżący zakres resetuje się przy pierwszej świecy po
+lokalnej 00:00, a nie według granicy sesyjnej świecy dziennej.
 
 ### ATR — Average True Range
 
@@ -156,7 +158,8 @@ czy konwencja pipsa jest zgodna z właściwościami danego instrumentu.
 Wejścia są pogrupowane według zastosowania:
 
 - **Moduły** — główne przełączniki funkcji;
-- **Cel PSND — dzień / linia / etykieta** — strefa czasu i prezentacja celu;
+- **Czas — strefa** — wspólna strefa IANA dla PSND, separatorów i ATR/ADR;
+- **Cel PSND — linia / etykieta** — prezentacja celu;
 - **Swingi H1** — tolerancja, linie oraz strefy Reversal;
 - **Separatory czasu** — wygląd podziału czasu;
 - **Cena — poprzedni dzień / tydzień / miesiąc** — konfiguracja poziomów;
@@ -171,9 +174,12 @@ Wejścia są pogrupowane według zastosowania:
 
 ## Ograniczenia i kontrola danych
 
-- Świece dzienne są definiowane przez dostawcę danych TradingView i sesję
-  instrumentu. Strefa wybrana dla celu PSND nie zmienia definicji dziennej świecy
-  używanej do ATR/ADR.
+- Cel PSND, granice separatorów dziennych oraz reset ATR/ADR korzystają z jednej
+  strefy IANA. Wskaźnik interpretuje dzień jako przedział rozpoczynający się o
+  00:00 w tej strefie, niezależnie od granicy sesyjnej świecy `"D"`.
+- Na interwałach intraday mających świece przechodzące przez 00:00 przypisanie
+  całej świecy wynika z czasu jej otwarcia. Dla precyzyjnej granicy dobowej
+  zalecany jest interwał nie dłuższy niż H1.
 - Średnie ATR i ADR wykluczają bieżący dzień; jego wartości w tabeli mogą nadal
   zmieniać się wraz z ruchem ceny.
 - Wyniki zależą od historii, typów sesji i jakości danych konkretnego symbolu.
