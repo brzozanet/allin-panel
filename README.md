@@ -1,96 +1,185 @@
 # 🅰️ ALLin Panel (unofficial)
 
-Wskaźnik typu overlay dla TradingView napisany w Pine Script v6. Zestawia w jednym narzędziu cel PSND, lokalne swingi H1, separatory czasu oraz poziomy cenowe z poprzednich okresów.
+Wskaźnik typu overlay dla TradingView, napisany w Pine Script v6. Łączy cel PSND,
+lokalne Swing High/Low, separatory czasu, poziomy z poprzednich okresów oraz
+monitor dziennego zakresu ATR/ADR.
 
-Jest to wskaźnik zbudowany dla wykorzystania na własny użytek, powstały jako konsekwencja uczestnictwa autora wskaźnika w mentoring ALLinTraders i nie może być traktowany jako oficjalne narzędzie ALLinTraders, chyba że zostanie do tego autoryzowany.
+Projekt powstał do użytku własnego po uczestnictwie autora w mentoringu
+ALLinTraders. Nie jest oficjalnym narzędziem ALLinTraders, dopóki nie zostanie
+przez organizatora zatwierdzone.
 
-## Funkcjonalności
+## Zakres funkcji
 
-### Cel PSND
+Wszystkie główne moduły można niezależnie włączać i wyłączać:
 
-Wskaźnik wyznacza cel na podstawie poprzedniego dnia handlowego:
+- **Cel PSND**
+- **Swing High i Swing Low na H1**
+- **Separatory czasu**
+- **PDH/PDL, PWH/PWL i PMH/PML**
+- **ATR & ADR**
+
+Wskaźnik nie składa zleceń, nie jest strategią i nie generuje alertów.
+
+## Cel PSND
+
+Cel jest liczony na początku nowego dnia handlowego na podstawie poprzedniego
+zarejestrowanego dnia roboczego:
 
 ```text
-Cel = Minimum poprzedniego dnia + (Maksimum poprzedniego dnia - Otwarcie poprzedniego dnia)
+cel = minimum poprzedniego dnia + (maksimum poprzedniego dnia - otwarcie poprzedniego dnia)
 ```
 
-Linia celu:
+Moduł uwzględnia dni od poniedziałku do piątku według wybranej strefy czasowej
+IANA. Etykieta pokazuje cenę celu pozycjonowaną z dokładnością ticka instrumentu.
 
-- jest rysowana od początku nowego dnia handlowego,
-- może pozostać widoczna przez określoną liczbę dni,
-- zmienia kolor po dotknięciu przez cenę,
-- kończy się w momencie realizacji celu,
-- może mieć etykietę z ceną i statusem `ZREALIZOWANY`.
+Linia:
 
-Dla celu można skonfigurować kolor, grubość, styl i długość linii,
-wielkość etykiety oraz strefę czasową IANA.
+- zaczyna się o początku nowego dnia,
+- pozostaje widoczna przez konfigurowaną liczbę dni,
+- kończy się, gdy zakres świecy dotknie poziomu celu,
+- po realizacji zmienia kolor i otrzymuje status `ZREALIZOWANY`.
 
-### Swing High i Swing Low
+Użytkownik może zmienić strefę czasową, kolor przed i po realizacji, grubość,
+styl oraz czas widoczności linii, a także rozmiar i obecność etykiety. Realizacja
+oznacza dotknięcie poziomu przez `high`/`low`; nie wymaga zamknięcia świecy ponad
+celem.
 
-Wskaźnik wykrywa swingi na interwałach intraday do `H1`, korzystając z
-zakończonych świec godzinowych:
+## Swing High i Swing Low
 
-- **Swing High** — świeca wzrostowa, po której występuje świeca spadkowa,
-- **Swing Low** — świeca spadkowa, po której występuje świeca wzrostowa.
+Detekcja działa na interwałach intraday nie dłuższych niż `H1`. Dane wejściowe
+pochodzą z zakończonych świec `H1`, dzięki czemu analiza historyczna nie opiera
+się na bieżącej, niezakończonej świecy godzinowej.
 
-Zamknięcie starszej świecy jest porównywane z otwarciem nowszej świecy.
-Dostępna tolerancja dopasowania jest wyrażana w tickach instrumentu. Poziom
-swingu jest wyznaczany na podstawie świecy z dłuższym odpowiadającym jej
-knotem.
+- **Swing High**: starsza świeca H1 jest wzrostowa, nowsza spadkowa.
+- **Swing Low**: starsza świeca H1 jest spadkowa, nowsza wzrostowa.
+- Zamknięcie starszej świecy jest porównywane z otwarciem nowszej.
+- Różnica dopasowania może być ustawiona jako tolerancja w tickach.
+- Cena swing to ekstremum świecy mającej dłuższy właściwy knot w parze.
 
-Dla każdego swing można niezależnie ustawić kolor, grubość i styl linii.
-Opcjonalna strefa **Reversal Line** pokazuje obszar dłuższego knota pary świec.
-Jej długość może być taka sama jak długość linii swing albo niezależna.
+Kolor, styl, grubość i długość linii można ustawiać oddzielnie dla Swing High
+i Swing Low. Opcjonalna strefa **Reversal Line** odpowiada długości większego
+górnego lub dolnego knota. Jej długość może wynikać z długości linii swing albo
+być ustawiona niezależnie.
 
-### Separatory czasu
+## Separatory czasu
 
-Pionowe linie dzielą wykres zależnie od wybranego interwału:
+Pionowe separatory zmieniają zakres podziału zależnie od interwału:
 
-- od najniższych interwałów do `H1` — granice dni,
-- interwały intraday dłuższe niż `H1` — granice tygodni,
-- `D1`, `W1` i `1M` — granice miesięcy.
+| Interwał wykresu | Podział |
+| --- | --- |
+| do `H1` włącznie | dni |
+| intraday powyżej `H1` | tygodnie |
+| `D1`, `W1`, `1M` | miesiące |
 
-Kolor, grubość i styl separatorów można zmieniać w ustawieniach. Dla granic
-dat używana jest wybrana strefa czasowa.
+Daty dzienne i tygodniowe są wyznaczane w wybranej strefie IANA. Kolor, styl
+i grubość separatorów są konfigurowalne.
 
-### Poziomy z poprzednich okresów
+## Poziomy z poprzednich okresów
 
-Wskaźnik prezentuje poziomy cenowe z zakończonych okresów:
+Wskaźnik rysuje:
 
-- **PDH / PDL** — maksimum i minimum poprzedniego dnia,
-- **PWH / PWL** — maksimum i minimum poprzedniego tygodnia,
+- **PDH / PDL** — maksimum i minimum poprzedniego dnia;
+- **PWH / PWL** — maksimum i minimum poprzedniego tygodnia;
 - **PMH / PML** — maksimum i minimum poprzedniego miesiąca.
 
-Poziomy posiadają podpisy, rozpoczynają się przy świecy, na której ustalono
-ekstremum, i kończą wraz z aktualnym okresem. Każdy typ poziomu można włączyć
-osobno oraz skonfigurować jego kolor, grubość i styl.
+Każda etykieta ma format `NAZWA • cena`, np. `PDH • 1.07448`, z dokładnością
+instrumentu. Linia zaczyna się na świecy, na której ustalono ekstremum, i kończy
+wraz z zamknięciem aktualnego okresu.
+
+PDH/PDL są dostępne na interwałach intraday i dziennych, PWH/PWL także na
+tygodniowych, a PMH/PML na interwałach do miesięcznego. Dzień, tydzień i miesiąc
+można włączać osobno oraz konfigurować ich kolor, grubość i styl.
+
+## ATR & ADR
+
+Moduł pobiera zakończone wartości z dziennego timeframe, a bieżący dzień jest
+aktualizowany podczas sesji.
+
+### ATR — Average True Range
+
+Domyślnie używana jest średnia prosta z 14 poprzednich zakończonych dni:
+
+```text
+True Range = największa wartość z:
+- High - Low
+- |High - Close poprzedniego dnia|
+- |Low - Close poprzedniego dnia|
+```
+
+ATR uwzględnia zatem luki otwarcia. Bieżąca wartość `ATR%` porównuje bieżący
+True Range z tą średnią.
+
+### ADR — Average Daily Range
+
+Domyślnie używana jest średnia prosta z 20 poprzednich zakończonych dni:
+
+```text
+Daily Range = High - Low
+```
+
+ADR nie powiększa zakresu o lukę względem poprzedniego zamknięcia. Bieżąca
+wartość `ADR%` porównuje bieżący `High - Low` z tą średnią.
+
+### Tabela
+
+Tabela pokazuje:
+
+- **RUCH** — bieżący zakres dnia `High - Low`,
+- **ATR** — średni True Range,
+- **ADR** — średni dzienny zakres High-Low,
+- **ATR%** — bieżący True Range jako procent średniego ATR,
+- **ADR%** — bieżący High-Low jako procent średniego ADR.
+
+Ostrzeżenie żółtym kolorem i znakiem `⚠️` pojawia się niezależnie dla `ATR%`
+i `ADR%` od wartości `100%` w górę. Ostatnia wartość poniżej progu, np.
+`99,99%`, pozostaje bez ostrzeżenia.
+
+Okresy ATR i ADR można ustawiać osobno. Tabela może znajdować się w dowolnym
+rogu wykresu; można również zmienić kolor i przezroczystość tekstu.
+
+## Jednostki zakresu i dokładność
+
+Wartości ATR i ADR są prezentowane jako pipsy:
+
+- dla notowań Forex 3- lub 5-cyfrowych wskaźnik koryguje wartość tak, aby pip
+  odpowiadał drugiej lub czwartej cyfrze po przecinku;
+- dla standardowych kwotowań Forex pip jest równy odpowiedniemu kroczkowi
+  cenowemu;
+- dla pozostałych klas aktywów wartość odpowiada jednostce ceny instrumentu,
+  np. punktom.
+
+Przed wykorzystaniem do wyznaczania ryzyka lub wielkości pozycji należy sprawdzić,
+czy konwencja pipsa jest zgodna z właściwościami danego instrumentu.
 
 ## Ustawienia
 
-Ustawienia są pogrupowane według modułów:
+Wejścia są pogrupowane według zastosowania:
 
-- `Moduły` — włączanie i wyłączanie głównych funkcji,
-- `Cel PSND` — strefa czasowa, wygląd linii i etykiety,
-- `Swingi H1` — tolerancja dopasowania oraz wygląd poziomów i stref Reversal,
-- `Separatory czasu` — wygląd linii podziału czasu,
-- `Cena — poprzedni dzień / tydzień / miesiąc` — konfiguracja PDH, PDL, PWH,
-  PWL, PMH i PML.
+- **Moduły** — główne przełączniki funkcji;
+- **Cel PSND — dzień / linia / etykieta** — strefa czasu i prezentacja celu;
+- **Swingi H1** — tolerancja, linie oraz strefy Reversal;
+- **Separatory czasu** — wygląd podziału czasu;
+- **Cena — poprzedni dzień / tydzień / miesiąc** — konfiguracja poziomów;
+- **ATR & ADR** — okresy średnich, położenie tabeli i wygląd tekstu.
 
-## Instalacja i użycie
+## Instalacja
 
-1. Otwórz TradingView.
-2. Przejdź do Edytora Pine.
-3. Wklej pełną zawartość pliku `ALLin Panel unofficial.pine`.
-4. Kliknij **Dodaj do wykresu**.
-5. Otwórz ustawienia wskaźnika i włącz wybrane moduły.
+1. Otwórz TradingView i Edytor Pine.
+2. Wklej pełną zawartość pliku `ALLin Panel.pine`.
+3. Kliknij **Dodaj do wykresu**.
+4. W ustawieniach wskaźnika wybierz potrzebne moduły i parametry.
 
-## Ograniczenia
+## Ograniczenia i kontrola danych
 
-- Detekcja Swing High i Swing Low działa tylko na interwałach intraday do H1.
-- Wskaźnik nie generuje zleceń, nie jest strategią i nie zawiera alertów.
-- Dostępność oraz dokładność poziomów zależy od historii symbolu dostarczanej
-  przez TradingView.
-- Dzień handlowy w module celu jest określany według wybranej strefy czasowej
-  i obejmuje dni od poniedziałku do piątku.
+- Świece dzienne są definiowane przez dostawcę danych TradingView i sesję
+  instrumentu. Strefa wybrana dla celu PSND nie zmienia definicji dziennej świecy
+  używanej do ATR/ADR.
+- Średnie ATR i ADR wykluczają bieżący dzień; jego wartości w tabeli mogą nadal
+  zmieniać się wraz z ruchem ceny.
+- Wyniki zależą od historii, typów sesji i jakości danych konkretnego symbolu.
+- Swingi wymagają interwału nie dłuższego niż H1. Na interwałach wyższych nie są
+  wykrywane.
+- Cel PSND, zakres dnia i poziomy okresów są narzędziami analitycznymi, nie
+  gwarancją osiągnięcia poziomu, kontynuacji ruchu ani odwrócenia rynku.
 
 Wskaźnik służy wyłącznie do analizy wykresu i nie stanowi porady inwestycyjnej.
