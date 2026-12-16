@@ -4,9 +4,9 @@ Wskaźnik typu overlay dla TradingView, napisany w Pine Script v6. Łączy cel P
 lokalne Swing High/Low, separatory czasu, poziomy z poprzednich okresów oraz
 monitor dziennego zakresu ATR/ADR.
 
-Projekt powstał do użytku własnego po uczestnictwie autora w mentoringu
-ALLinTraders. Nie jest oficjalnym narzędziem ALLinTraders, dopóki nie zostanie
-przez organizatora zatwierdzone.
+Projekt powstał do użytku własnego w ramach uczestnictwie autora w mentoringu
+ALLinTraders. Wskaźnik nie jest oficjalnym narzędziem ALLinTraders, chyba że zostanie
+przez organizatora autoryzowany.
 
 ## Zakres funkcji
 
@@ -16,6 +16,7 @@ Wszystkie główne moduły można niezależnie włączać i wyłączać:
 - **Swing High i Swing Low na H1**
 - **Separatory czasu**
 - **PDH/PDL, PWH/PWL i PMH/PML**
+- **Fibonacci Clusters na podstawie PDH/PDL, PWH/PWL i PMH/PML**
 - **ATR & ADR**
 
 Wskaźnik nie składa zleceń, nie jest strategią i nie generuje alertów.
@@ -66,11 +67,11 @@ być ustawiona niezależnie.
 
 Pionowe separatory zmieniają zakres podziału zależnie od interwału:
 
-| Interwał wykresu | Podział |
-| --- | --- |
-| do `H1` włącznie | dni |
+| Interwał wykresu      | Podział  |
+| --------------------- | -------- |
+| do `H1` włącznie      | dni      |
 | intraday powyżej `H1` | tygodnie |
-| `D1`, `W1`, `1M` | miesiące |
+| `D1`, `W1`, `1M`      | miesiące |
 
 Granice dni oraz tygodni są wyznaczane w tej samej strefie IANA co cel PSND
 i moduł ATR/ADR. Kolor, styl i grubość separatorów są konfigurowalne.
@@ -90,6 +91,40 @@ wraz z zamknięciem aktualnego okresu.
 PDH/PDL są dostępne na interwałach intraday i dziennych, PWH/PWL także na
 tygodniowych, a PMH/PML na interwałach do miesięcznego. Dzień, tydzień i miesiąc
 można włączać osobno oraz konfigurować ich kolor, grubość i styl.
+
+## Fibonacci Clusters
+
+Moduł wyznacza siatki Fibonacciego na podstawie poprzedniego dnia, tygodnia i
+miesiąca. Wartości Fibo są liczone z zakresów:
+
+- **D**: PDH / PDL
+- **W**: PWH / PWL
+- **M**: PMH / PML
+
+Poziomy siatki to:
+
+- `0.0`, `0.382`, `0.618`, `1.0`;
+- `1.382`, `1.618`, `2.618`.
+
+Dla każdego zakresu można niezależnie włączyć lub wyłączyć:
+
+- poziomy Fibo (linie)
+- prostokąty Cluster (wypełnienie pomiędzy poziomami zbliżonymi do siebie)
+
+Poziomy są rysowane od początku poprzedniego zakresu do końca bieżącego dnia.
+Prostokąty Cluster pojawiają się, gdy odległość między dowolnymi dwiema liniami
+Fibo z aktywnych zakresów D/W/M jest mniejsza lub równa progowi ustawionemu w
+pipsach (domyślnie `5`). Wypełnienie jest niebieskie, bez obramowania, z
+przezroczystością domyślnie `95%` i podpisem `CLUSTER D-W`, `CLUSTER D`, itp.
+
+Domyślne ustawienia są rozdzielone:
+
+- `Pokaż poziomy Fibo (D/W/M)` — domyślnie wyłączone
+- `Pokaż Fibo clusters (D/W/M)` — domyślnie włączone
+
+Linie i prostokąty mogą być wyświetlane niezależnie od siebie. Etykiety poziomów,
+napisy `CLUSTER` i prostokąty są konfigurowalne pod względem koloru, rozmiaru,
+przezroczystości i stylu czcionki.
 
 ## ATR & ADR
 
@@ -163,6 +198,8 @@ Wejścia są pogrupowane według zastosowania:
 - **Swingi H1** — tolerancja, linie oraz strefy Reversal;
 - **Separatory czasu** — wygląd podziału czasu;
 - **Cena — poprzedni dzień / tydzień / miesiąc** — konfiguracja poziomów;
+- **Fibonacci Clusters** — poziomy Fibo, prostokąty Cluster, wielkość tekstu,
+  styl czcionki, kolor i próg odległości w pipsach;
 - **ATR & ADR** — okresy średnich, położenie tabeli i wygląd tekstu.
 
 ## Instalacja
@@ -187,5 +224,7 @@ Wejścia są pogrupowane według zastosowania:
   wykrywane.
 - Cel PSND, zakres dnia i poziomy okresów są narzędziami analitycznymi, nie
   gwarancją osiągnięcia poziomu, kontynuacji ruchu ani odwrócenia rynku.
+- Fibonacci Clusters korzystają z potwierdzonych PMH/PML i nie są wyznaczane,
+  gdy zakres poprzedniego miesiąca ma zerową wysokość.
 
 Wskaźnik służy wyłącznie do analizy wykresu i nie stanowi porady inwestycyjnej.

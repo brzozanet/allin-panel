@@ -18,6 +18,7 @@ const string TIME_SEPARATORS_GROUP = "Separatory czasu"
 const string PREVIOUS_DAY_PRICE_GROUP = "Cena — poprzedni dzień"
 const string PREVIOUS_WEEK_PRICE_GROUP = "Cena — poprzedni tydzień"
 const string PREVIOUS_MONTH_PRICE_GROUP = "Cena — poprzedni miesiąc"
+const string FIBONACCI_CLUSTERS_GROUP = "Fibonacci Clusters"
 const string ATR_ADR_GROUP = "ATR & ADR"
 
 const string DETECTION_TIMEFRAME = "60"
@@ -44,6 +45,12 @@ bool enablePriceLevels = input.bool(
      true,
      title = "Włącz Price High i Price Low",
      tooltip = "Wyświetla PDH/PDL, PWH/PWL oraz PMH/PML z poprzednich zakończonych okresów.",
+     group = MODULES_GROUP)
+
+bool enableFibonacciClusters = input.bool(
+     true,
+     title = "Włącz Fibonacci Clusters",
+     tooltip = "Włącza wszystkie siatki Fibonacci Clusters na podstawie PMH/PML i PWH/PWL.",
      group = MODULES_GROUP)
 
 bool enableAtrAdr = input.bool(
@@ -137,7 +144,7 @@ string swingHighStyleInput = input.string(
      group = SWING_HIGH_GROUP)
 
 bool showSwingHighReversal = input.bool(
-     false,
+     true,
      title = "Pokazuj Reversal Line",
      tooltip = "Wyświetla strefę w wysokości dłuższego górnego knota świec tworzących Swing High.",
      group = SWING_HIGH_GROUP)
@@ -187,7 +194,7 @@ string swingLowStyleInput = input.string(
      group = SWING_LOW_GROUP)
 
 bool showSwingLowReversal = input.bool(
-     false,
+     true,
      title = "Pokazuj Reversal Line",
      tooltip = "Wyświetla strefę w wysokości dłuższego dolnego knota świec tworzących Swing Low.",
      group = SWING_LOW_GROUP)
@@ -305,6 +312,77 @@ string previousMonthPriceStyleInput = input.string(
      title = "Styl linii",
      group = PREVIOUS_MONTH_PRICE_GROUP)
 
+string fibonacciClustersStyleInput = input.string(
+     "Kropkowana",
+     options = ["Ciągła", "Kreskowana", "Kropkowana"],
+     title = "Styl linii",
+     tooltip = "Dotyczy wszystkich poziomów Fibonacci Clusters.",
+     group = FIBONACCI_CLUSTERS_GROUP)
+
+color fibonacciGapColor = input.color(
+     color.blue,
+     title = "Kolor prostokąta",
+     group = FIBONACCI_CLUSTERS_GROUP)
+
+color fibonacciClusterTextColor = input.color(
+     color.blue,
+     title = "Kolor napisu CLUSTER",
+     group = FIBONACCI_CLUSTERS_GROUP)
+
+string fibonacciClusterTextSizeInput = input.string(
+     "Normalna",
+     options = ["Mała", "Normalna", "Duża", "Bardzo duża"],
+     title = "Wielkość napisu CLUSTER",
+     group = FIBONACCI_CLUSTERS_GROUP)
+
+string priceLevelTextFontInput = input.string(
+     "Zwykła",
+     options = ["Zwykła", "Pogrubiona"],
+     title = "Styl czcionki etykiet poziomów",
+     tooltip = "Dotyczy etykiet poziomów Fibo, PDH/PDL, PWH/PWL i PMH/PML.",
+     group = FIBONACCI_CLUSTERS_GROUP)
+
+string clusterTextFontInput = input.string(
+     "Zwykła",
+     options = ["Zwykła", "Pogrubiona"],
+     title = "Styl czcionki napisu CLUSTER",
+     group = FIBONACCI_CLUSTERS_GROUP)
+
+int fibonacciGapTransparency = input.int(
+     95,
+     minval = 0,
+     maxval = 100,
+     title = "Przezroczystość prostokąta",
+     group = FIBONACCI_CLUSTERS_GROUP)
+
+int fibonacciGapThresholdPips = input.int(
+     5,
+     minval = 0,
+     maxval = 100,
+     title = "Odległość progowa (pipsy)",
+     tooltip = "Jeżeli odległość między dwoma poziomami Fibo jest mniejsza lub równa tej wartości, rysowany jest prostokąt.",
+     group = FIBONACCI_CLUSTERS_GROUP)
+
+bool showFibonacciLevels = input.bool(
+     false,
+     title = "Pokaż poziomy Fibo (D/W/M)",
+     tooltip = "Wyświetla poziomy Fibonacciego dla zakresów D/W/M. Gdy wyłączone, nie rysują się linie Fibo, ale nadal mogą być wyświetlane prostokąty Cluster.",
+     group = FIBONACCI_CLUSTERS_GROUP)
+
+bool showFibonacciClusters = input.bool(
+     true,
+     title = "Pokaż Fibo clusters (D/W/M)",
+     tooltip = "Wyświetla prostokąty Cluster dla poziomów Fibo z zakresów D/W/M, gdy odległość między liniami jest mniejsza niż próg.",
+     group = FIBONACCI_CLUSTERS_GROUP)
+
+bool enableDailyFibonacciClusters = showFibonacciLevels
+bool enableMonthlyFibonacciClusters = showFibonacciLevels
+bool enableWeeklyFibonacciClusters = showFibonacciLevels
+
+bool enableDailyFibonacciClusterBoxes = showFibonacciClusters
+bool enableMonthlyFibonacciClusterBoxes = showFibonacciClusters
+bool enableWeeklyFibonacciClusterBoxes = showFibonacciClusters
+
 int atrPeriod = input.int(
      14,
      minval = 2,
@@ -403,11 +481,177 @@ drawPriceLevel(string levelName, float level, int startTime, int endTime, color 
          yloc = yloc.price,
          color = color.new(levelColor, 100),
          textcolor = levelColor,
-         style = labelStyle,
+         style = label.style_label_up,
          size = size.small,
-         textalign = text.align_left)
+        textalign = text.align_right,
+        text_formatting = priceLevelTextFontInput == "Pogrubiona" ? text.format_bold : text.format_none)
 
     [levelLine, levelLabel]
+
+drawFibonacciLevel(string levelName, float level, int startTime, int endTime, color levelColor, string levelStyle, string labelStyle) =>
+    line levelLine = line.new(
+         x1 = startTime,
+         y1 = level,
+         x2 = endTime,
+         y2 = level,
+         xloc = xloc.bar_time,
+         color = levelColor,
+         width = 1,
+         style = levelStyle)
+
+    label levelLabel = label.new(
+         x = endTime,
+         y = level,
+         text = levelName,
+         xloc = xloc.bar_time,
+         yloc = yloc.price,
+         color = color.new(levelColor, 100),
+         textcolor = levelColor,
+         style = label.style_label_down,
+         size = size.small,
+         textalign = text.align_right,
+         text_formatting = priceLevelTextFontInput == "Pogrubiona" ? text.format_bold : text.format_none)
+
+    [levelLine, levelLabel]
+
+getFibonacciClusterNameFromSources(string sourceA, string sourceB) =>
+    sourceA == sourceB ? sourceA :
+         sourceA == "" ? sourceB :
+         sourceB == "" ? sourceA :
+         sourceA + "-" + sourceB
+
+createFibonacciGapBox(float lowerLevel, float upperLevel, int startTime, int endTime, color boxColor, int boxTransparency, string clusterName, string textSize, color textColor, string textFont) =>
+    float gapTop = math.max(lowerLevel, upperLevel)
+    float gapBottom = math.min(lowerLevel, upperLevel)
+    float boxCenter = (gapTop + gapBottom) / 2.0
+    int midX = math.round((startTime + endTime) / 2)
+    box gapBox = box.new(
+         left = startTime,
+         top = gapTop,
+         right = endTime,
+         bottom = gapBottom,
+         xloc = xloc.bar_time,
+         border_color = color.new(boxColor, 100),
+         border_width = 0,
+         bgcolor = color.new(boxColor, boxTransparency))
+    label.new(
+         x = midX,
+         y = boxCenter,
+         text = "CLUSTER " + clusterName,
+         xloc = xloc.bar_time,
+         yloc = yloc.price,
+         color = color.new(boxColor, 100),
+         textcolor = textColor,
+         size = textSize,
+         textalign = text.align_center,
+         style = label.style_label_center,
+         text_formatting = textFont == "Pogrubiona" ? text.format_bold : text.format_none)
+    gapBox
+
+getFibonacciLevels(float rangeLow, float rangeHigh) =>
+    array<float> fibonacciLevels = array.new<float>()
+    array<float> fibonacciRatios = array.from(0.0, 0.382, 0.618, 1.0, 1.382, 1.618, 2.618)
+    for i = 0 to fibonacciRatios.size() - 1
+        float fibonacciRatio = fibonacciRatios.get(i)
+        float fibonacciLevel = rangeLow + (rangeHigh - rangeLow) * fibonacciRatio
+        fibonacciLevels.push(fibonacciLevel)
+    fibonacciLevels
+
+addRangeFibonacciLevelsAndSources(array<float> targetLevels, array<string> targetSources, float rangeLow, float rangeHigh, string sourceName) =>
+    array<float> fibonacciLevels = getFibonacciLevels(rangeLow, rangeHigh)
+    for i = 0 to fibonacciLevels.size() - 1
+        targetLevels.push(fibonacciLevels.get(i))
+        targetSources.push(sourceName)
+
+addFibonacciLineLevels(array<line> clusterLines, array<float> targetLevels) =>
+    int lineCount = clusterLines.size()
+    if lineCount > 0
+        for i = 0 to lineCount - 1
+            line clusterLine = clusterLines.get(i)
+            if not na(clusterLine)
+                float levelValue = clusterLine.get_y1()
+                if not na(levelValue)
+                    targetLevels.push(levelValue)
+
+clearFibonacciClusters(array<line> clusterLines, array<label> clusterLabels) =>
+    int lineCount = clusterLines.size()
+    if lineCount > 0
+        for i = lineCount - 1 to 0
+            line clusterLine = clusterLines.get(i)
+            clusterLine.delete()
+    clusterLines.clear()
+
+    int labelCount = clusterLabels.size()
+    if labelCount > 0
+        for i = labelCount - 1 to 0
+            label clusterLabel = clusterLabels.get(i)
+            clusterLabel.delete()
+    clusterLabels.clear()
+
+clearFibonacciGapBoxes(array<box> gapBoxes) =>
+    int boxCount = gapBoxes.size()
+    if boxCount > 0
+        for i = boxCount - 1 to 0
+            box gapBox = gapBoxes.get(i)
+            gapBox.delete()
+    gapBoxes.clear()
+
+drawFibonacciClusterSet(float rangeLow, float rangeHigh, int rangeStartTime, int endTime, color levelColor, array<line> clusterLines, array<label> clusterLabels, array<box> gapBoxes, string clusterStyle, float levelPipSize, int boxStartTime, color gapColor, int gapTransparency, int gapThresholdPips) =>
+    clearFibonacciClusters(clusterLines, clusterLabels)
+    clearFibonacciGapBoxes(gapBoxes)
+
+    array<float> fibonacciRatios = array.from(0.0, 0.382, 0.618, 1.0, 1.382, 1.618, 2.618)
+    array<string> fibonacciNames = array.from("0.0", "0.382", "0.618", "1.0", "1.382", "1.618", "2.618")
+    array<float> fibonacciLevels = getFibonacciLevels(rangeLow, rangeHigh)
+
+    for i = 0 to fibonacciRatios.size() - 1
+        [fibonacciLine, fibonacciLabel] = drawFibonacciLevel(
+             fibonacciNames.get(i),
+             fibonacciLevels.get(i),
+             rangeStartTime,
+             endTime,
+             levelColor,
+             clusterStyle,
+             label.style_label_down)
+        clusterLines.push(fibonacciLine)
+        clusterLabels.push(fibonacciLabel)
+
+    for i = 0 to fibonacciLevels.size() - 2
+        float currentLevel = fibonacciLevels.get(i)
+        float nextLevel = fibonacciLevels.get(i + 1)
+        float gapDistance = math.abs(currentLevel - nextLevel)
+        if levelPipSize > 0 and gapDistance <= gapThresholdPips * levelPipSize
+            box gapBox = createFibonacciGapBox(currentLevel, nextLevel, boxStartTime, endTime, gapColor, gapTransparency, "", getLabelSize(fibonacciClusterTextSizeInput), fibonacciClusterTextColor, clusterTextFontInput)
+            gapBoxes.push(gapBox)
+
+addRangeFibonacciLevels(array<float> targetLevels, float rangeLow, float rangeHigh) =>
+    array<float> fibonacciLevels = getFibonacciLevels(rangeLow, rangeHigh)
+    for i = 0 to fibonacciLevels.size() - 1
+        targetLevels.push(fibonacciLevels.get(i))
+
+buildCurrentDayFibonacciClusters(
+     array<box> gapBoxes,
+     array<float> levels,
+     array<string> levelSources,
+     float levelPipSize,
+     int boxStartTime,
+     int boxEndTime,
+     color gapColor,
+     int gapTransparency,
+     int gapThresholdPips,
+     string textSize,
+     color textColor) =>
+    clearFibonacciGapBoxes(gapBoxes)
+
+    for i = 0 to levels.size() - 2
+        for j = i + 1 to levels.size() - 1
+            float currentLevel = levels.get(i)
+            float otherLevel = levels.get(j)
+            float gapDistance = math.abs(currentLevel - otherLevel)
+            if levelPipSize > 0 and gapDistance <= gapThresholdPips * levelPipSize
+                string clusterName = getFibonacciClusterNameFromSources(levelSources.get(i), levelSources.get(j))
+                box gapBox = createFibonacciGapBox(currentLevel, otherLevel, boxStartTime, boxEndTime, gapColor, gapTransparency, clusterName, textSize, textColor, clusterTextFontInput)
+                gapBoxes.push(gapBox)
 
 string targetLineStyle = getLineStyle(targetLineStyleInput)
 string targetLabelSize = getLabelSize(targetLabelSizeInput)
@@ -417,6 +661,7 @@ string timeSeparatorStyle = getLineStyle(timeSeparatorStyleInput)
 string previousDayPriceStyle = getLineStyle(previousDayPriceStyleInput)
 string previousWeekPriceStyle = getLineStyle(previousWeekPriceStyleInput)
 string previousMonthPriceStyle = getLineStyle(previousMonthPriceStyleInput)
+string fibonacciClustersStyle = getLineStyle(fibonacciClustersStyleInput)
 string atrAdrTablePosition = getTablePosition(atrAdrTablePositionInput)
 float pipSize = getPipSize()
 color atrAdrTableTextColor = color.new(atrAdrTextColor, atrAdrTextTransparency)
@@ -850,6 +1095,36 @@ var line previousMonthLowLine = na
 var label previousMonthHighLabel = na
 var label previousMonthLowLabel = na
 
+var array<line> fibonacciDayClusterLines = array.new<line>()
+var array<label> fibonacciDayClusterLabels = array.new<label>()
+var array<box> fibonacciDayGapBoxes = array.new<box>()
+var array<line> fibonacciMonthClusterLines = array.new<line>()
+var array<label> fibonacciMonthClusterLabels = array.new<label>()
+var array<box> fibonacciMonthGapBoxes = array.new<box>()
+var array<line> fibonacciWeekClusterLines = array.new<line>()
+var array<label> fibonacciWeekClusterLabels = array.new<label>()
+var array<box> fibonacciWeekGapBoxes = array.new<box>()
+
+updateFibonacciClustersEnd(array<line> clusterLines, array<label> clusterLabels, int endTime) =>
+    int lineCount = clusterLines.size()
+    if lineCount > 0
+        for i = 0 to lineCount - 1
+            line clusterLine = clusterLines.get(i)
+            clusterLine.set_x2(endTime)
+
+    int labelCount = clusterLabels.size()
+    if labelCount > 0
+        for i = 0 to labelCount - 1
+            label clusterLabel = clusterLabels.get(i)
+            clusterLabel.set_x(endTime)
+
+updateFibonacciGapBoxesEnd(array<box> gapBoxes, int endTime) =>
+    int boxCount = gapBoxes.size()
+    if boxCount > 0
+        for i = 0 to boxCount - 1
+            box gapBox = gapBoxes.get(i)
+            gapBox.set_right(endTime)
+
 if shouldDrawPreviousDayPrice
     if not na(previousDayHighLine)
         previousDayHighLine.delete()
@@ -948,6 +1223,153 @@ if shouldDrawPreviousMonthPrice
     previousMonthHighLabel := newMonthHighLabel
     previousMonthLowLine := newMonthLowLine
     previousMonthLowLabel := newMonthLowLabel
+
+// Moduł Fibonacci Clusters na podstawie PDH i PDL.
+bool hasPreviousDayRange = not na(previousDayHigh) and
+     not na(previousDayLow) and
+     not na(previousDayHighTime) and
+     not na(previousDayLowTime) and
+     previousDayHigh > previousDayLow and
+     (timeframe.isintraday or timeframe.isdaily)
+bool shouldDrawDailyFibonacciClusters = enableFibonacciClusters and
+     enableDailyFibonacciClusters and
+     hasPreviousDayRange and
+     isNewDayForPrice
+
+if shouldDrawDailyFibonacciClusters
+    drawFibonacciClusterSet(
+         previousDayLow,
+         previousDayHigh,
+         math.min(previousDayHighTime, previousDayLowTime),
+         currentDayEndTime,
+         color.aqua,
+         fibonacciDayClusterLines,
+         fibonacciDayClusterLabels,
+         fibonacciDayGapBoxes,
+         fibonacciClustersStyle,
+         pipSize,
+         dayStartTime,
+         fibonacciGapColor,
+         fibonacciGapTransparency,
+         fibonacciGapThresholdPips)
+else if not enableFibonacciClusters or not enableDailyFibonacciClusters
+    clearFibonacciClusters(fibonacciDayClusterLines, fibonacciDayClusterLabels)
+
+if not enableDailyFibonacciClusterBoxes
+    clearFibonacciGapBoxes(fibonacciDayGapBoxes)
+
+if not enableDailyFibonacciClusters
+    clearFibonacciClusters(fibonacciDayClusterLines, fibonacciDayClusterLabels)
+
+// Moduł Fibonacci Clusters na podstawie PMH i PML.
+bool hasPreviousMonthRange = not na(previousMonthHigh) and
+     not na(previousMonthLow) and
+     not na(previousMonthHighTime) and
+     not na(previousMonthLowTime) and
+     previousMonthHigh > previousMonthLow and
+     not (timeframe.ismonthly and timeframe.multiplier > 1)
+bool shouldDrawMonthlyFibonacciClusters = enableFibonacciClusters and
+     enableMonthlyFibonacciClusters and
+     hasPreviousMonthRange and
+     isNewDayForPrice
+
+if shouldDrawMonthlyFibonacciClusters
+    drawFibonacciClusterSet(
+         previousMonthLow,
+         previousMonthHigh,
+         math.min(previousMonthHighTime, previousMonthLowTime),
+         currentDayEndTime,
+         color.purple,
+         fibonacciMonthClusterLines,
+         fibonacciMonthClusterLabels,
+         fibonacciMonthGapBoxes,
+         fibonacciClustersStyle,
+         pipSize,
+         dayStartTime,
+         fibonacciGapColor,
+         fibonacciGapTransparency,
+         fibonacciGapThresholdPips)
+else if not enableFibonacciClusters or not enableMonthlyFibonacciClusters
+    clearFibonacciClusters(fibonacciMonthClusterLines, fibonacciMonthClusterLabels)
+
+if not enableMonthlyFibonacciClusterBoxes
+    clearFibonacciGapBoxes(fibonacciMonthGapBoxes)
+
+if not enableMonthlyFibonacciClusters
+    clearFibonacciClusters(fibonacciMonthClusterLines, fibonacciMonthClusterLabels)
+
+// Moduł Fibonacci Clusters na podstawie PWH i PWL.
+bool hasPreviousWeekRange = not na(previousWeekHigh) and
+     not na(previousWeekLow) and
+     not na(previousWeekHighTime) and
+     not na(previousWeekLowTime) and
+     previousWeekHigh > previousWeekLow and
+     (timeframe.isintraday or timeframe.isdaily or timeframe.isweekly)
+bool shouldDrawWeeklyFibonacciClusters = enableFibonacciClusters and
+     enableWeeklyFibonacciClusters and
+     hasPreviousWeekRange and
+     isNewDayForPrice
+
+if shouldDrawWeeklyFibonacciClusters
+    drawFibonacciClusterSet(
+         previousWeekLow,
+         previousWeekHigh,
+         math.min(previousWeekHighTime, previousWeekLowTime),
+         currentDayEndTime,
+         color.orange,
+         fibonacciWeekClusterLines,
+         fibonacciWeekClusterLabels,
+         fibonacciWeekGapBoxes,
+         fibonacciClustersStyle,
+         pipSize,
+         dayStartTime,
+         fibonacciGapColor,
+         fibonacciGapTransparency,
+         fibonacciGapThresholdPips)
+else if not enableFibonacciClusters or not enableWeeklyFibonacciClusters
+    clearFibonacciClusters(fibonacciWeekClusterLines, fibonacciWeekClusterLabels)
+
+if not enableWeeklyFibonacciClusterBoxes
+    clearFibonacciGapBoxes(fibonacciWeekGapBoxes)
+
+if not enableWeeklyFibonacciClusters
+    clearFibonacciClusters(fibonacciWeekClusterLines, fibonacciWeekClusterLabels)
+
+if enableFibonacciClusters and barstate.islast
+    int currentDayStart = timestamp(selectedTimeZone, year(time, selectedTimeZone), month(time, selectedTimeZone), dayofmonth(time, selectedTimeZone), 0, 0, 0)
+    int currentDayEnd = currentDayStart + 24 * 60 * 60 * 1000 - 1
+
+    if enableDailyFibonacciClusters and hasPreviousDayRange
+        updateFibonacciClustersEnd(fibonacciDayClusterLines, fibonacciDayClusterLabels, currentDayEnd)
+    if enableMonthlyFibonacciClusters and hasPreviousMonthRange
+        updateFibonacciClustersEnd(fibonacciMonthClusterLines, fibonacciMonthClusterLabels, currentDayEnd)
+    if enableWeeklyFibonacciClusters and hasPreviousWeekRange
+        updateFibonacciClustersEnd(fibonacciWeekClusterLines, fibonacciWeekClusterLabels, currentDayEnd)
+
+    if enableDailyFibonacciClusterBoxes and hasPreviousDayRange
+        updateFibonacciGapBoxesEnd(fibonacciDayGapBoxes, currentDayEnd)
+    if enableMonthlyFibonacciClusterBoxes and hasPreviousMonthRange
+        updateFibonacciGapBoxesEnd(fibonacciMonthGapBoxes, currentDayEnd)
+    if enableWeeklyFibonacciClusterBoxes and hasPreviousWeekRange
+        updateFibonacciGapBoxesEnd(fibonacciWeekGapBoxes, currentDayEnd)
+
+    if enableDailyFibonacciClusterBoxes and hasPreviousDayRange or enableWeeklyFibonacciClusterBoxes and hasPreviousWeekRange or enableMonthlyFibonacciClusterBoxes and hasPreviousMonthRange
+        array<float> allFibonacciLevels = array.new<float>()
+        array<string> allFibonacciSources = array.new<string>()
+
+        if hasPreviousDayRange and (enableDailyFibonacciClusters or enableDailyFibonacciClusterBoxes)
+            addRangeFibonacciLevelsAndSources(allFibonacciLevels, allFibonacciSources, previousDayLow, previousDayHigh, "D")
+        if hasPreviousWeekRange and (enableWeeklyFibonacciClusters or enableWeeklyFibonacciClusterBoxes)
+            addRangeFibonacciLevelsAndSources(allFibonacciLevels, allFibonacciSources, previousWeekLow, previousWeekHigh, "W")
+        if hasPreviousMonthRange and (enableMonthlyFibonacciClusters or enableMonthlyFibonacciClusterBoxes)
+            addRangeFibonacciLevelsAndSources(allFibonacciLevels, allFibonacciSources, previousMonthLow, previousMonthHigh, "M")
+
+        if hasPreviousDayRange and enableDailyFibonacciClusterBoxes
+            buildCurrentDayFibonacciClusters(fibonacciDayGapBoxes, allFibonacciLevels, allFibonacciSources, pipSize, currentDayStart, currentDayEnd, fibonacciGapColor, fibonacciGapTransparency, fibonacciGapThresholdPips, getLabelSize(fibonacciClusterTextSizeInput), fibonacciClusterTextColor)
+        if hasPreviousWeekRange and enableWeeklyFibonacciClusterBoxes
+            buildCurrentDayFibonacciClusters(fibonacciWeekGapBoxes, allFibonacciLevels, allFibonacciSources, pipSize, currentDayStart, currentDayEnd, fibonacciGapColor, fibonacciGapTransparency, fibonacciGapThresholdPips, getLabelSize(fibonacciClusterTextSizeInput), fibonacciClusterTextColor)
+        if hasPreviousMonthRange and enableMonthlyFibonacciClusterBoxes
+            buildCurrentDayFibonacciClusters(fibonacciMonthGapBoxes, allFibonacciLevels, allFibonacciSources, pipSize, currentDayStart, currentDayEnd, fibonacciGapColor, fibonacciGapTransparency, fibonacciGapThresholdPips, getLabelSize(fibonacciClusterTextSizeInput), fibonacciClusterTextColor)
 
 // Moduł ATR & ADR na zakończonych dniach kalendarzowych w wybranej strefie czasowej.
 float currentDailyRange = hasActiveDayData ? activeDayHigh - activeDayLow : na
