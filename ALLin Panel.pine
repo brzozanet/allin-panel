@@ -596,7 +596,7 @@ clearFibonacciGapBoxes(array<box> gapBoxes) =>
             gapBox.delete()
     gapBoxes.clear()
 
-drawFibonacciClusterSet(float rangeLow, float rangeHigh, int rangeStartTime, int endTime, color levelColor, array<line> clusterLines, array<label> clusterLabels, array<box> gapBoxes, string clusterStyle, float levelPipSize, int boxStartTime, color gapColor, int gapTransparency, int gapThresholdPips) =>
+drawFibonacciClusterSet(float rangeLow, float rangeHigh, int lineStartTime, int endTime, color levelColor, array<line> clusterLines, array<label> clusterLabels, array<box> gapBoxes, string clusterStyle, float levelPipSize, int boxStartTime, color gapColor, int gapTransparency, int gapThresholdPips) =>
     clearFibonacciClusters(clusterLines, clusterLabels)
     clearFibonacciGapBoxes(gapBoxes)
 
@@ -608,7 +608,7 @@ drawFibonacciClusterSet(float rangeLow, float rangeHigh, int rangeStartTime, int
         [fibonacciLine, fibonacciLabel] = drawFibonacciLevel(
              fibonacciNames.get(i),
              fibonacciLevels.get(i),
-             rangeStartTime,
+             lineStartTime,
              endTime,
              levelColor,
              clusterStyle,
@@ -829,21 +829,25 @@ if enableTarget
      newerHigh,
      newerLow,
      newerClose,
-     newerTime
+     newerTime,
+     confirmationOpen,
+     confirmationClose
 ] = request.security(
      syminfo.tickerid,
      DETECTION_TIMEFRAME,
      [
+          open[3],
+          high[3],
+          low[3],
+          close[3],
+          time[3],
           open[2],
           high[2],
           low[2],
           close[2],
           time[2],
           open[1],
-          high[1],
-          low[1],
-          close[1],
-          time[1]
+          close[1]
      ],
      gaps = barmerge.gaps_off,
      lookahead = barmerge.lookahead_on)
@@ -855,11 +859,13 @@ bool bodiesMatch = math.abs(olderClose - newerOpen) <= matchingTolerance
 
 bool isOlderBullish = olderClose > olderOpen
 bool isNewerBearish = newerClose < newerOpen
-bool isSwingHigh = isOlderBullish and isNewerBearish and bodiesMatch
+bool isConfirmationBearish = confirmationClose < confirmationOpen
+bool isSwingHigh = isOlderBullish and isNewerBearish and bodiesMatch and isConfirmationBearish
 
 bool isOlderBearish = olderClose < olderOpen
 bool isNewerBullish = newerClose > newerOpen
-bool isSwingLow = isOlderBearish and isNewerBullish and bodiesMatch
+bool isConfirmationBullish = confirmationClose > confirmationOpen
+bool isSwingLow = isOlderBearish and isNewerBullish and bodiesMatch and isConfirmationBullish
 
 float olderBodyTop = math.max(olderOpen, olderClose)
 float newerBodyTop = math.max(newerOpen, newerClose)
@@ -974,7 +980,23 @@ int currentMonthEndTime = request.security(
      gaps = barmerge.gaps_off,
      lookahead = barmerge.lookahead_on)
 
-bool isNewDayForPrice = timeframe.change("D")
+int currentDayStart = timestamp(selectedTimeZone, year(time, selectedTimeZone), month(time, selectedTimeZone), dayofmonth(time, selectedTimeZone), 0, 0, 0)
+int previousDayStart = currentDayStart - 24 * 60 * 60 * 1000
+int previousDayEnd = currentDayStart - 1
+
+int currentWeekStart = currentDayStart - (
+     dayofweek(time, selectedTimeZone) == dayofweek.sunday ? 6 : dayofweek(time, selectedTimeZone) - dayofweek.monday
+) * 24 * 60 * 60 * 1000
+int previousWeekStart = currentWeekStart - 7 * 24 * 60 * 60 * 1000
+int previousWeekEnd = currentWeekStart - 1
+
+int currentMonthStart = timestamp(selectedTimeZone, year(time, selectedTimeZone), month(time, selectedTimeZone), 1, 0, 0, 0)
+int previousMonthStart = timestamp(selectedTimeZone, month(time, selectedTimeZone) == 1 ? year(time, selectedTimeZone) - 1 : year(time, selectedTimeZone), month(time, selectedTimeZone) == 1 ? 12 : month(time, selectedTimeZone) - 1, 1, 0, 0, 0)
+int previousMonthEnd = currentMonthStart - 1
+
+int currentDayStartForPrice = currentDayStart
+var int lastDayStartForPrice = na
+bool isNewDayForPrice = na(lastDayStartForPrice) ? false : currentDayStartForPrice != lastDayStartForPrice
 var float trackedDayHigh = na
 var float trackedDayLow = na
 var int trackedDayHighTime = na
@@ -1001,7 +1023,13 @@ else
         trackedDayLow := low
         trackedDayLowTime := time
 
-bool isNewWeekForPrice = timeframe.change("W")
+lastDayStartForPrice := currentDayStartForPrice
+
+int currentWeekStartForPrice = currentDayStart - (
+     dayofweek(time, selectedTimeZone) == dayofweek.sunday ? 6 : dayofweek(time, selectedTimeZone) - dayofweek.monday
+) * 24 * 60 * 60 * 1000
+var int lastWeekStartForPrice = na
+bool isNewWeekForPrice = na(lastWeekStartForPrice) ? false : currentWeekStartForPrice != lastWeekStartForPrice
 var float trackedWeekHigh = na
 var float trackedWeekLow = na
 var int trackedWeekHighTime = na
@@ -1028,7 +1056,11 @@ else
         trackedWeekLow := low
         trackedWeekLowTime := time
 
-bool isNewMonthForPrice = timeframe.change("M")
+lastWeekStartForPrice := currentWeekStartForPrice
+
+int currentMonthStartForPrice = timestamp(selectedTimeZone, year(time, selectedTimeZone), month(time, selectedTimeZone), 1, 0, 0, 0)
+var int lastMonthStartForPrice = na
+bool isNewMonthForPrice = na(lastMonthStartForPrice) ? false : currentMonthStartForPrice != lastMonthStartForPrice
 var float trackedMonthHigh = na
 var float trackedMonthLow = na
 var int trackedMonthHighTime = na
@@ -1054,6 +1086,8 @@ else
     if na(trackedMonthLow) or low < trackedMonthLow
         trackedMonthLow := low
         trackedMonthLowTime := time
+
+lastMonthStartForPrice := currentMonthStartForPrice
 
 bool shouldDrawPreviousDayPrice = enablePriceLevels and
      enablePreviousDayPrice and
@@ -1138,7 +1172,7 @@ if shouldDrawPreviousDayPrice
     [newDayHighLine, newDayHighLabel] = drawPriceLevel(
          "PDH",
          previousDayHigh,
-         previousDayHighTime,
+         previousDayStart,
          currentDayEndTime,
          previousDayPriceColor,
          previousDayPriceWidth,
@@ -1147,7 +1181,7 @@ if shouldDrawPreviousDayPrice
     [newDayLowLine, newDayLowLabel] = drawPriceLevel(
          "PDL",
          previousDayLow,
-         previousDayLowTime,
+         previousDayStart,
          currentDayEndTime,
          previousDayPriceColor,
          previousDayPriceWidth,
@@ -1171,7 +1205,7 @@ if shouldDrawPreviousWeekPrice
     [newWeekHighLine, newWeekHighLabel] = drawPriceLevel(
          "PWH",
          previousWeekHigh,
-         previousWeekHighTime,
+         previousWeekStart,
          currentWeekEndTime,
          previousWeekPriceColor,
          previousWeekPriceWidth,
@@ -1180,7 +1214,7 @@ if shouldDrawPreviousWeekPrice
     [newWeekLowLine, newWeekLowLabel] = drawPriceLevel(
          "PWL",
          previousWeekLow,
-         previousWeekLowTime,
+         previousWeekStart,
          currentWeekEndTime,
          previousWeekPriceColor,
          previousWeekPriceWidth,
@@ -1204,7 +1238,7 @@ if shouldDrawPreviousMonthPrice
     [newMonthHighLine, newMonthHighLabel] = drawPriceLevel(
          "PMH",
          previousMonthHigh,
-         previousMonthHighTime,
+         previousMonthStart,
          currentMonthEndTime,
          previousMonthPriceColor,
          previousMonthPriceWidth,
@@ -1213,7 +1247,7 @@ if shouldDrawPreviousMonthPrice
     [newMonthLowLine, newMonthLowLabel] = drawPriceLevel(
          "PML",
          previousMonthLow,
-         previousMonthLowTime,
+         previousMonthStart,
          currentMonthEndTime,
          previousMonthPriceColor,
          previousMonthPriceWidth,
@@ -1240,7 +1274,7 @@ if shouldDrawDailyFibonacciClusters
     drawFibonacciClusterSet(
          previousDayLow,
          previousDayHigh,
-         math.min(previousDayHighTime, previousDayLowTime),
+         previousDayStart,
          currentDayEndTime,
          color.aqua,
          fibonacciDayClusterLines,
@@ -1277,8 +1311,8 @@ if shouldDrawMonthlyFibonacciClusters
     drawFibonacciClusterSet(
          previousMonthLow,
          previousMonthHigh,
-         math.min(previousMonthHighTime, previousMonthLowTime),
-         currentDayEndTime,
+         previousMonthStart,
+         currentMonthEndTime,
          color.purple,
          fibonacciMonthClusterLines,
          fibonacciMonthClusterLabels,
@@ -1314,8 +1348,8 @@ if shouldDrawWeeklyFibonacciClusters
     drawFibonacciClusterSet(
          previousWeekLow,
          previousWeekHigh,
-         math.min(previousWeekHighTime, previousWeekLowTime),
-         currentDayEndTime,
+         previousWeekStart,
+         currentWeekEndTime,
          color.orange,
          fibonacciWeekClusterLines,
          fibonacciWeekClusterLabels,

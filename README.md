@@ -52,10 +52,13 @@ Detekcja działa na interwałach intraday nie dłuższych niż `H1`. Dane wejśc
 pochodzą z zakończonych świec `H1`, dzięki czemu analiza historyczna nie opiera
 się na bieżącej, niezakończonej świecy godzinowej.
 
-- **Swing High**: starsza świeca H1 jest wzrostowa, nowsza spadkowa.
-- **Swing Low**: starsza świeca H1 jest spadkowa, nowsza wzrostowa.
+- **Swing High**: starsza świeca H1 jest wzrostowa, nowsza spadkowa,
+  a kolejna świeca potwierdzająca również jest spadkowa.
+- **Swing Low**: starsza świeca H1 jest spadkowa, nowsza wzrostowa,
+  a kolejna świeca potwierdzająca również jest wzrostowa.
 - Zamknięcie starszej świecy jest porównywane z otwarciem nowszej.
 - Różnica dopasowania może być ustawiona jako tolerancja w tickach.
+- Dodatkowa świeca potwierdzająca nie podlega warunkowi dopasowania body.
 - Cena swing to ekstremum świecy mającej dłuższy właściwy knot w parze.
 
 Kolor, styl, grubość i długość linii można ustawiać oddzielnie dla Swing High
@@ -111,11 +114,13 @@ Dla każdego zakresu można niezależnie włączyć lub wyłączyć:
 - poziomy Fibo (linie)
 - prostokąty Cluster (wypełnienie pomiędzy poziomami zbliżonymi do siebie)
 
-Poziomy są rysowane od początku poprzedniego zakresu do końca bieżącego dnia.
-Prostokąty Cluster pojawiają się, gdy odległość między dowolnymi dwiema liniami
-Fibo z aktywnych zakresów D/W/M jest mniejsza lub równa progowi ustawionemu w
-pipsach (domyślnie `5`). Wypełnienie jest niebieskie, bez obramowania, z
-przezroczystością domyślnie `95%` i podpisem `CLUSTER D-W`, `CLUSTER D`, itp.
+Poziomy są rysowane od początku poprzedniego zakresu (dzień: 00:00-23:59:59,
+tydzień: od poniedziałku 00:00 do niedzieli 23:59:59, miesiąc: od 1. dnia do
+ostatniego dnia miesiąca) do końca bieżącego dnia. Prostokąty Cluster
+pojawiają się, gdy odległość między dowolnymi dwiema liniami Fibo z aktywnych
+zakresów D/W/M jest mniejsza lub równa progowi ustawionemu w pipsach (domyślnie
+`5`). Wypełnienie jest niebieskie, bez obramowania, z przezroczystością
+domyślnie `95%` i podpisem `CLUSTER D-W`, `CLUSTER D`, itp.
 
 Domyślne ustawienia są rozdzielone:
 
