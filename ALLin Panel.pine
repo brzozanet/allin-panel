@@ -462,7 +462,7 @@ addRangeSample(array<float> samples, float sample, int maxSamples) =>
 getRangeAverage(array<float> samples, int sampleCount) =>
     samples.size() >= sampleCount ? samples.avg() : na
 
-drawPriceLevel(string levelName, float level, int startTime, int endTime, color levelColor, int levelWidth, string levelStyle, string labelStyle) =>
+drawPriceLevel(string levelName, float level, int startTime, int endTime, color levelColor, int levelWidth, string levelStyle) =>
     line levelLine = line.new(
          x1 = startTime,
          y1 = level,
@@ -483,12 +483,12 @@ drawPriceLevel(string levelName, float level, int startTime, int endTime, color 
          textcolor = levelColor,
          style = label.style_label_up,
          size = size.small,
-        textalign = text.align_right,
-        text_formatting = priceLevelTextFontInput == "Pogrubiona" ? text.format_bold : text.format_none)
+         textalign = text.align_right,
+         text_formatting = priceLevelTextFontInput == "Pogrubiona" ? text.format_bold : text.format_none)
 
     [levelLine, levelLabel]
 
-drawFibonacciLevel(string levelName, float level, int startTime, int endTime, color levelColor, string levelStyle, string labelStyle) =>
+drawFibonacciLevel(string levelName, float level, int startTime, int endTime, color levelColor, string levelStyle) =>
     line levelLine = line.new(
          x1 = startTime,
          y1 = level,
@@ -537,7 +537,7 @@ createFibonacciGapBox(float lowerLevel, float upperLevel, int startTime, int end
     label.new(
          x = midX,
          y = boxCenter,
-         text = "CLUSTER " + clusterName,
+         text = clusterName == "" ? "" : "CLUSTER " + clusterName,
          xloc = xloc.bar_time,
          yloc = yloc.price,
          color = color.new(boxColor, 100),
@@ -611,18 +611,9 @@ drawFibonacciClusterSet(float rangeLow, float rangeHigh, int lineStartTime, int 
              lineStartTime,
              endTime,
              levelColor,
-             clusterStyle,
-             label.style_label_down)
+             clusterStyle)
         clusterLines.push(fibonacciLine)
         clusterLabels.push(fibonacciLabel)
-
-    for i = 0 to fibonacciLevels.size() - 2
-        float currentLevel = fibonacciLevels.get(i)
-        float nextLevel = fibonacciLevels.get(i + 1)
-        float gapDistance = math.abs(currentLevel - nextLevel)
-        if levelPipSize > 0 and gapDistance <= gapThresholdPips * levelPipSize
-            box gapBox = createFibonacciGapBox(currentLevel, nextLevel, boxStartTime, endTime, gapColor, gapTransparency, "", getLabelSize(fibonacciClusterTextSizeInput), fibonacciClusterTextColor, clusterTextFontInput)
-            gapBoxes.push(gapBox)
 
 addRangeFibonacciLevels(array<float> targetLevels, float rangeLow, float rangeHigh) =>
     array<float> fibonacciLevels = getFibonacciLevels(rangeLow, rangeHigh)
@@ -982,17 +973,14 @@ int currentMonthEndTime = request.security(
 
 int currentDayStart = timestamp(selectedTimeZone, year(time, selectedTimeZone), month(time, selectedTimeZone), dayofmonth(time, selectedTimeZone), 0, 0, 0)
 int previousDayStart = currentDayStart - 24 * 60 * 60 * 1000
-int previousDayEnd = currentDayStart - 1
 
 int currentWeekStart = currentDayStart - (
      dayofweek(time, selectedTimeZone) == dayofweek.sunday ? 6 : dayofweek(time, selectedTimeZone) - dayofweek.monday
 ) * 24 * 60 * 60 * 1000
 int previousWeekStart = currentWeekStart - 7 * 24 * 60 * 60 * 1000
-int previousWeekEnd = currentWeekStart - 1
 
 int currentMonthStart = timestamp(selectedTimeZone, year(time, selectedTimeZone), month(time, selectedTimeZone), 1, 0, 0, 0)
 int previousMonthStart = timestamp(selectedTimeZone, month(time, selectedTimeZone) == 1 ? year(time, selectedTimeZone) - 1 : year(time, selectedTimeZone), month(time, selectedTimeZone) == 1 ? 12 : month(time, selectedTimeZone) - 1, 1, 0, 0, 0)
-int previousMonthEnd = currentMonthStart - 1
 
 int currentDayStartForPrice = currentDayStart
 var int lastDayStartForPrice = na
@@ -1176,8 +1164,7 @@ if shouldDrawPreviousDayPrice
          currentDayEndTime,
          previousDayPriceColor,
          previousDayPriceWidth,
-         previousDayPriceStyle,
-         label.style_label_lower_right)
+         previousDayPriceStyle)
     [newDayLowLine, newDayLowLabel] = drawPriceLevel(
          "PDL",
          previousDayLow,
@@ -1185,8 +1172,7 @@ if shouldDrawPreviousDayPrice
          currentDayEndTime,
          previousDayPriceColor,
          previousDayPriceWidth,
-         previousDayPriceStyle,
-         label.style_label_upper_right)
+         previousDayPriceStyle)
     previousDayHighLine := newDayHighLine
     previousDayHighLabel := newDayHighLabel
     previousDayLowLine := newDayLowLine
@@ -1209,8 +1195,7 @@ if shouldDrawPreviousWeekPrice
          currentWeekEndTime,
          previousWeekPriceColor,
          previousWeekPriceWidth,
-         previousWeekPriceStyle,
-         label.style_label_lower_right)
+         previousWeekPriceStyle)
     [newWeekLowLine, newWeekLowLabel] = drawPriceLevel(
          "PWL",
          previousWeekLow,
@@ -1218,8 +1203,7 @@ if shouldDrawPreviousWeekPrice
          currentWeekEndTime,
          previousWeekPriceColor,
          previousWeekPriceWidth,
-         previousWeekPriceStyle,
-         label.style_label_upper_right)
+         previousWeekPriceStyle)
     previousWeekHighLine := newWeekHighLine
     previousWeekHighLabel := newWeekHighLabel
     previousWeekLowLine := newWeekLowLine
@@ -1242,8 +1226,7 @@ if shouldDrawPreviousMonthPrice
          currentMonthEndTime,
          previousMonthPriceColor,
          previousMonthPriceWidth,
-         previousMonthPriceStyle,
-         label.style_label_lower_right)
+         previousMonthPriceStyle)
     [newMonthLowLine, newMonthLowLabel] = drawPriceLevel(
          "PML",
          previousMonthLow,
@@ -1251,8 +1234,7 @@ if shouldDrawPreviousMonthPrice
          currentMonthEndTime,
          previousMonthPriceColor,
          previousMonthPriceWidth,
-         previousMonthPriceStyle,
-         label.style_label_upper_right)
+         previousMonthPriceStyle)
     previousMonthHighLine := newMonthHighLine
     previousMonthHighLabel := newMonthHighLabel
     previousMonthLowLine := newMonthLowLine
