@@ -20,6 +20,7 @@ const string PREVIOUS_WEEK_PRICE_GROUP = "Cena — poprzedni tydzień"
 const string PREVIOUS_MONTH_PRICE_GROUP = "Cena — poprzedni miesiąc"
 const string FIBONACCI_CLUSTERS_GROUP = "Fibonacci Clusters"
 const string ATR_ADR_GROUP = "ATR & ADR"
+const string CALENDAR_GROUP = "Kalendarz — weekendy"
 
 const string DETECTION_TIMEFRAME = "60"
 
@@ -58,6 +59,12 @@ bool enableAtrAdr = input.bool(
      title = "Włącz ATR & ADR",
      tooltip = "Wyświetla średni dzienny zakres i jego wykorzystanie. ATR% porównuje bieżący True Range, a ADR% zakres High-Low.",
      group = MODULES_GROUP)
+
+bool analyzeWeekends = input.bool(
+     false,
+     title = "Analizuj soboty i niedziele",
+     tooltip = "Domyślnie wyłączone. Włącz dla rynków działających w weekend, np. kryptowalut. Ustawienie dotyczy wszystkich modułów analizujących dni, tygodnie, miesiące i swingi H1.",
+     group = CALENDAR_GROUP)
 
 string selectedTimeZone = input.string(
      "Europe/Warsaw",
@@ -661,6 +668,9 @@ color atrAdrTableTextColor = color.new(atrAdrTextColor, atrAdrTextTransparency)
 int barYear = year(time, selectedTimeZone)
 int barMonth = month(time, selectedTimeZone)
 int barDay = dayofmonth(time, selectedTimeZone)
+int barDayOfWeek = dayofweek(time, selectedTimeZone)
+bool isWeekendBar = barDayOfWeek == dayofweek.saturday or barDayOfWeek == dayofweek.sunday
+bool shouldAnalyzeBar = analyzeWeekends or not isWeekendBar
 int dayKey = barYear * 10000 + barMonth * 100 + barDay
 int dayStartTime = timestamp(selectedTimeZone, barYear, barMonth, barDay, 0, 0, 0)
 int monthKey = barYear * 100 + barMonth
@@ -674,9 +684,9 @@ var int lastSeparatorMonthKey = na
 var line lastTimeSeparatorLine = na
 var int lastSeparatorStartTime = na
 
-bool isNewSeparatorDay = not na(lastSeparatorDayKey) and dayKey != lastSeparatorDayKey
-bool isNewSeparatorMonth = not na(lastSeparatorMonthKey) and monthKey != lastSeparatorMonthKey
-bool isMondaySeparator = isNewSeparatorDay and dayofweek(time, selectedTimeZone) == dayofweek.monday
+bool isNewSeparatorDay = shouldAnalyzeBar and not na(lastSeparatorDayKey) and dayKey != lastSeparatorDayKey
+bool isNewSeparatorMonth = shouldAnalyzeBar and not na(lastSeparatorMonthKey) and monthKey != lastSeparatorMonthKey
+bool isMondaySeparator = isNewSeparatorDay and barDayOfWeek == dayofweek.monday
 bool shouldDrawTimeSeparator = isDailySeparatorMode and isNewSeparatorDay or
      isWeeklySeparatorMode and isMondaySeparator or
      isMonthlySeparatorMode and isNewSeparatorMonth
@@ -703,8 +713,9 @@ if enableTimeSeparators and shouldDrawTimeSeparator
          style = timeSeparatorStyle)
     lastSeparatorStartTime := separatorStartTime
 
-lastSeparatorDayKey := dayKey
-lastSeparatorMonthKey := monthKey
+if shouldAnalyzeBar
+    lastSeparatorDayKey := dayKey
+    lastSeparatorMonthKey := monthKey
 
 var int lastDayKey = na
 var float activeDayOpen = na
@@ -723,7 +734,7 @@ var float targetLevel = na
 var bool targetTouched = false
 var int targetEndTime = na
 
-bool isNewCalendarDay = na(lastDayKey) or dayKey != lastDayKey
+bool isNewCalendarDay = shouldAnalyzeBar and (na(lastDayKey) or dayKey != lastDayKey)
 
 if isNewCalendarDay
     if hasActiveDayData
@@ -777,7 +788,7 @@ if isNewCalendarDay
     activeDayClose := close
     hasActiveDayData := true
     lastDayKey := dayKey
-else
+else if shouldAnalyzeBar
     activeDayHigh := math.max(activeDayHigh, high)
     activeDayLow := math.min(activeDayLow, low)
     activeDayClose := close
@@ -785,7 +796,7 @@ else
 float averageTrueRange = getRangeAverage(atrRangeSamples, atrPeriod)
 float averageDailyRange = getRangeAverage(adrRangeSamples, adrPeriod)
 
-if enableTarget
+if enableTarget and shouldAnalyzeBar
     if not targetTouched and not na(targetLine) and not na(targetLevel)
         if high >= targetLevel and low <= targetLevel
             targetTouched := true
@@ -822,7 +833,10 @@ if enableTarget
      newerClose,
      newerTime,
      confirmationOpen,
-     confirmationClose
+     confirmationClose,
+     isOlderDayIncluded,
+     isNewerDayIncluded,
+     isConfirmationDayIncluded
 ] = request.security(
      syminfo.tickerid,
      DETECTION_TIMEFRAME,
@@ -838,7 +852,10 @@ if enableTarget
           close[2],
           time[2],
           open[1],
-          close[1]
+          close[1],
+          analyzeWeekends or (dayofweek(time[3], selectedTimeZone) != dayofweek.saturday and dayofweek(time[3], selectedTimeZone) != dayofweek.sunday),
+          analyzeWeekends or (dayofweek(time[2], selectedTimeZone) != dayofweek.saturday and dayofweek(time[2], selectedTimeZone) != dayofweek.sunday),
+          analyzeWeekends or (dayofweek(time[1], selectedTimeZone) != dayofweek.saturday and dayofweek(time[1], selectedTimeZone) != dayofweek.sunday)
      ],
      gaps = barmerge.gaps_off,
      lookahead = barmerge.lookahead_on)
@@ -881,7 +898,12 @@ int swingHighReversalLength = swingHighReversalUseSwingLength ? lineLengthBars :
 int swingLowReversalLength = swingLowReversalUseSwingLength ? lineLengthBars : swingLowReversalLengthBars
 int swingHighReversalEndOffset = swingHighReversalLength * timeframe.in_seconds() * 1000
 int swingLowReversalEndOffset = swingLowReversalLength * timeframe.in_seconds() * 1000
-bool shouldDetectSwings = enableSwings and isSupportedTimeframe and isNewDetectionBar
+bool shouldDetectSwings = enableSwings and
+     isSupportedTimeframe and
+     isNewDetectionBar and
+     isOlderDayIncluded and
+     isNewerDayIncluded and
+     isConfirmationDayIncluded
 
 if shouldDetectSwings and isSwingHigh
     line.new(
@@ -972,7 +994,6 @@ int currentMonthEndTime = request.security(
      lookahead = barmerge.lookahead_on)
 
 int currentDayStart = timestamp(selectedTimeZone, year(time, selectedTimeZone), month(time, selectedTimeZone), dayofmonth(time, selectedTimeZone), 0, 0, 0)
-int previousDayStart = currentDayStart - 24 * 60 * 60 * 1000
 
 int currentWeekStart = currentDayStart - (
      dayofweek(time, selectedTimeZone) == dayofweek.sunday ? 6 : dayofweek(time, selectedTimeZone) - dayofweek.monday
@@ -984,7 +1005,10 @@ int previousMonthStart = timestamp(selectedTimeZone, month(time, selectedTimeZon
 
 int currentDayStartForPrice = currentDayStart
 var int lastDayStartForPrice = na
-bool isNewDayForPrice = na(lastDayStartForPrice) ? false : currentDayStartForPrice != lastDayStartForPrice
+bool isNewDayForPrice = shouldAnalyzeBar and
+     not na(lastDayStartForPrice) and
+     currentDayStartForPrice != lastDayStartForPrice
+var int trackedDayStartTime = na
 var float trackedDayHigh = na
 var float trackedDayLow = na
 var int trackedDayHighTime = na
@@ -993,31 +1017,38 @@ var float previousDayHigh = na
 var float previousDayLow = na
 var int previousDayHighTime = na
 var int previousDayLowTime = na
+var int previousCompletedDayStart = na
 
-if isNewDayForPrice
-    previousDayHigh := trackedDayHigh
-    previousDayLow := trackedDayLow
-    previousDayHighTime := trackedDayHighTime
-    previousDayLowTime := trackedDayLowTime
-    trackedDayHigh := high
-    trackedDayLow := low
-    trackedDayHighTime := time
-    trackedDayLowTime := time
-else
-    if na(trackedDayHigh) or high > trackedDayHigh
+if shouldAnalyzeBar
+    if isNewDayForPrice
+        previousDayHigh := trackedDayHigh
+        previousDayLow := trackedDayLow
+        previousDayHighTime := trackedDayHighTime
+        previousDayLowTime := trackedDayLowTime
+        previousCompletedDayStart := trackedDayStartTime
+        trackedDayStartTime := currentDayStartForPrice
         trackedDayHigh := high
-        trackedDayHighTime := time
-    if na(trackedDayLow) or low < trackedDayLow
         trackedDayLow := low
+        trackedDayHighTime := time
         trackedDayLowTime := time
+    else
+        trackedDayStartTime := currentDayStartForPrice
+        if na(trackedDayHigh) or high > trackedDayHigh
+            trackedDayHigh := high
+            trackedDayHighTime := time
+        if na(trackedDayLow) or low < trackedDayLow
+            trackedDayLow := low
+            trackedDayLowTime := time
 
-lastDayStartForPrice := currentDayStartForPrice
+    lastDayStartForPrice := currentDayStartForPrice
 
 int currentWeekStartForPrice = currentDayStart - (
      dayofweek(time, selectedTimeZone) == dayofweek.sunday ? 6 : dayofweek(time, selectedTimeZone) - dayofweek.monday
 ) * 24 * 60 * 60 * 1000
 var int lastWeekStartForPrice = na
-bool isNewWeekForPrice = na(lastWeekStartForPrice) ? false : currentWeekStartForPrice != lastWeekStartForPrice
+bool isNewWeekForPrice = shouldAnalyzeBar and
+     not na(lastWeekStartForPrice) and
+     currentWeekStartForPrice != lastWeekStartForPrice
 var float trackedWeekHigh = na
 var float trackedWeekLow = na
 var int trackedWeekHighTime = na
@@ -1027,28 +1058,31 @@ var float previousWeekLow = na
 var int previousWeekHighTime = na
 var int previousWeekLowTime = na
 
-if isNewWeekForPrice
-    previousWeekHigh := trackedWeekHigh
-    previousWeekLow := trackedWeekLow
-    previousWeekHighTime := trackedWeekHighTime
-    previousWeekLowTime := trackedWeekLowTime
-    trackedWeekHigh := high
-    trackedWeekLow := low
-    trackedWeekHighTime := time
-    trackedWeekLowTime := time
-else
-    if na(trackedWeekHigh) or high > trackedWeekHigh
+if shouldAnalyzeBar
+    if isNewWeekForPrice
+        previousWeekHigh := trackedWeekHigh
+        previousWeekLow := trackedWeekLow
+        previousWeekHighTime := trackedWeekHighTime
+        previousWeekLowTime := trackedWeekLowTime
         trackedWeekHigh := high
-        trackedWeekHighTime := time
-    if na(trackedWeekLow) or low < trackedWeekLow
         trackedWeekLow := low
+        trackedWeekHighTime := time
         trackedWeekLowTime := time
+    else
+        if na(trackedWeekHigh) or high > trackedWeekHigh
+            trackedWeekHigh := high
+            trackedWeekHighTime := time
+        if na(trackedWeekLow) or low < trackedWeekLow
+            trackedWeekLow := low
+            trackedWeekLowTime := time
 
-lastWeekStartForPrice := currentWeekStartForPrice
+    lastWeekStartForPrice := currentWeekStartForPrice
 
 int currentMonthStartForPrice = timestamp(selectedTimeZone, year(time, selectedTimeZone), month(time, selectedTimeZone), 1, 0, 0, 0)
 var int lastMonthStartForPrice = na
-bool isNewMonthForPrice = na(lastMonthStartForPrice) ? false : currentMonthStartForPrice != lastMonthStartForPrice
+bool isNewMonthForPrice = shouldAnalyzeBar and
+     not na(lastMonthStartForPrice) and
+     currentMonthStartForPrice != lastMonthStartForPrice
 var float trackedMonthHigh = na
 var float trackedMonthLow = na
 var int trackedMonthHighTime = na
@@ -1058,24 +1092,25 @@ var float previousMonthLow = na
 var int previousMonthHighTime = na
 var int previousMonthLowTime = na
 
-if isNewMonthForPrice
-    previousMonthHigh := trackedMonthHigh
-    previousMonthLow := trackedMonthLow
-    previousMonthHighTime := trackedMonthHighTime
-    previousMonthLowTime := trackedMonthLowTime
-    trackedMonthHigh := high
-    trackedMonthLow := low
-    trackedMonthHighTime := time
-    trackedMonthLowTime := time
-else
-    if na(trackedMonthHigh) or high > trackedMonthHigh
+if shouldAnalyzeBar
+    if isNewMonthForPrice
+        previousMonthHigh := trackedMonthHigh
+        previousMonthLow := trackedMonthLow
+        previousMonthHighTime := trackedMonthHighTime
+        previousMonthLowTime := trackedMonthLowTime
         trackedMonthHigh := high
-        trackedMonthHighTime := time
-    if na(trackedMonthLow) or low < trackedMonthLow
         trackedMonthLow := low
+        trackedMonthHighTime := time
         trackedMonthLowTime := time
+    else
+        if na(trackedMonthHigh) or high > trackedMonthHigh
+            trackedMonthHigh := high
+            trackedMonthHighTime := time
+        if na(trackedMonthLow) or low < trackedMonthLow
+            trackedMonthLow := low
+            trackedMonthLowTime := time
 
-lastMonthStartForPrice := currentMonthStartForPrice
+    lastMonthStartForPrice := currentMonthStartForPrice
 
 bool shouldDrawPreviousDayPrice = enablePriceLevels and
      enablePreviousDayPrice and
@@ -1084,7 +1119,8 @@ bool shouldDrawPreviousDayPrice = enablePriceLevels and
      not na(previousDayHigh) and
      not na(previousDayLow) and
      not na(previousDayHighTime) and
-     not na(previousDayLowTime)
+     not na(previousDayLowTime) and
+     not na(previousCompletedDayStart)
 
 bool shouldDrawPreviousWeekPrice = enablePriceLevels and
      enablePreviousWeekPrice and
@@ -1160,7 +1196,7 @@ if shouldDrawPreviousDayPrice
     [newDayHighLine, newDayHighLabel] = drawPriceLevel(
          "PDH",
          previousDayHigh,
-         previousDayStart,
+         previousCompletedDayStart,
          currentDayEndTime,
          previousDayPriceColor,
          previousDayPriceWidth,
@@ -1168,7 +1204,7 @@ if shouldDrawPreviousDayPrice
     [newDayLowLine, newDayLowLabel] = drawPriceLevel(
          "PDL",
          previousDayLow,
-         previousDayStart,
+         previousCompletedDayStart,
          currentDayEndTime,
          previousDayPriceColor,
          previousDayPriceWidth,
@@ -1245,6 +1281,7 @@ bool hasPreviousDayRange = not na(previousDayHigh) and
      not na(previousDayLow) and
      not na(previousDayHighTime) and
      not na(previousDayLowTime) and
+     not na(previousCompletedDayStart) and
      previousDayHigh > previousDayLow and
      (timeframe.isintraday or timeframe.isdaily)
 bool shouldDrawDailyFibonacciClusters = enableFibonacciClusters and
@@ -1256,7 +1293,7 @@ if shouldDrawDailyFibonacciClusters
     drawFibonacciClusterSet(
          previousDayLow,
          previousDayHigh,
-         previousDayStart,
+         previousCompletedDayStart,
          currentDayEndTime,
          color.aqua,
          fibonacciDayClusterLines,
@@ -1351,7 +1388,7 @@ if not enableWeeklyFibonacciClusterBoxes
 if not enableWeeklyFibonacciClusters
     clearFibonacciClusters(fibonacciWeekClusterLines, fibonacciWeekClusterLabels)
 
-if enableFibonacciClusters and barstate.islast
+if enableFibonacciClusters and barstate.islast and shouldAnalyzeBar
     int currentDayStart = timestamp(selectedTimeZone, year(time, selectedTimeZone), month(time, selectedTimeZone), dayofmonth(time, selectedTimeZone), 0, 0, 0)
     int currentDayEnd = currentDayStart + 24 * 60 * 60 * 1000 - 1
 
