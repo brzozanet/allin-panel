@@ -11,9 +11,9 @@ const string MODULES_GROUP = "Moduły"
 const string TIME_ZONE_GROUP = "Czas — strefa"
 const string TARGET_LINE_GROUP = "Cel PSND — linia"
 const string TARGET_LABEL_GROUP = "Cel PSND — etykieta"
-const string SWING_GENERAL_GROUP = "Swingi H1 — ogólne"
-const string SWING_HIGH_GROUP = "Swingi H1 — Swing High"
-const string SWING_LOW_GROUP = "Swingi H1 — Swing Low"
+const string SWING_GENERAL_GROUP = "Swingi — ogólne"
+const string SWING_HIGH_GROUP = "Swingi — Swing High"
+const string SWING_LOW_GROUP = "Swingi — Swing Low"
 const string TIME_SEPARATORS_GROUP = "Separatory czasu"
 const string PREVIOUS_DAY_PRICE_GROUP = "Cena — poprzedni dzień"
 const string PREVIOUS_WEEK_PRICE_GROUP = "Cena — poprzedni tydzień"
@@ -22,7 +22,10 @@ const string FIBONACCI_CLUSTERS_GROUP = "Fibonacci Clusters"
 const string ATR_ADR_GROUP = "ATR & ADR"
 const string CALENDAR_GROUP = "Kalendarz — weekendy"
 
-const string DETECTION_TIMEFRAME = "60"
+const string MINUTE_SWING_DETECTION_TIMEFRAME = "60"
+const string LOWER_HOURLY_SWING_DETECTION_TIMEFRAME = "240"
+const string UPPER_HOURLY_SWING_DETECTION_TIMEFRAME = "D"
+const string DAILY_SWING_DETECTION_TIMEFRAME = "W"
 
 bool enableTarget = input.bool(
      true,
@@ -33,7 +36,7 @@ bool enableTarget = input.bool(
 bool enableSwings = input.bool(
      true,
      title = "Włącz Swing High i Swing Low",
-     tooltip = "Wykrywa i rysuje swingi na podstawie zakończonych świec H1.",
+     tooltip = "Wykrywa swingi na zakończonych świecach H1, H4, D1 lub W1 zależnie od interwału wykresu.",
      group = MODULES_GROUP)
 
 bool enableTimeSeparators = input.bool(
@@ -63,7 +66,7 @@ bool enableAtrAdr = input.bool(
 bool analyzeWeekends = input.bool(
      false,
      title = "Analizuj soboty i niedziele",
-     tooltip = "Domyślnie wyłączone. Włącz dla rynków działających w weekend, np. kryptowalut. Ustawienie dotyczy wszystkich modułów analizujących dni, tygodnie, miesiące i swingi H1.",
+     tooltip = "Domyślnie wyłączone. Włącz dla rynków działających w weekend, np. kryptowalut. Ustawienie dotyczy wszystkich modułów analizujących dni, tygodnie, miesiące i swingi.",
      group = CALENDAR_GROUP)
 
 string selectedTimeZone = input.string(
@@ -129,7 +132,7 @@ int matchingToleranceTicks = input.int(
      minval = 0,
      maxval = 100,
      title = "Tolerancja dopasowania (ticki)",
-     tooltip = "Maksymalna różnica między close pierwszej świecy H1 i open drugiej świecy H1. Wartość 0 oznacza dokładne porównanie.",
+     tooltip = "Maksymalna różnica między close pierwszej świecy detekcji i open drugiej świecy detekcji. Wartość 0 oznacza dokładne porównanie.",
      group = SWING_GENERAL_GROUP)
 
 color swingHighColor = input.color(
@@ -820,7 +823,31 @@ if enableTarget and shouldAnalyzeBar
                      style = label.style_label_left,
                      size = targetLabelSize)
 
-// Moduł Swing High i Swing Low na zakończonych świecach H1.
+// Moduł Swing High i Swing Low na zakończonych świecach źródłowych.
+int chartTimeframeSeconds = timeframe.in_seconds()
+bool isMinuteChartTimeframe = timeframe.isintraday and
+     not timeframe.isseconds and
+     chartTimeframeSeconds < timeframe.in_seconds("60")
+bool isLowerHourlyChartTimeframe = timeframe.isintraday and
+     chartTimeframeSeconds >= timeframe.in_seconds("60") and
+     chartTimeframeSeconds < timeframe.in_seconds("240")
+bool isUpperHourlyChartTimeframe = timeframe.isintraday and
+     chartTimeframeSeconds >= timeframe.in_seconds("240")
+bool isDailyChartTimeframe = timeframe.isdaily and
+     chartTimeframeSeconds < timeframe.in_seconds("W")
+bool isSupportedTimeframe = isMinuteChartTimeframe or
+     isLowerHourlyChartTimeframe or
+     isUpperHourlyChartTimeframe or
+     isDailyChartTimeframe
+string swingDetectionTimeframe = isMinuteChartTimeframe ? MINUTE_SWING_DETECTION_TIMEFRAME :
+     isLowerHourlyChartTimeframe ? LOWER_HOURLY_SWING_DETECTION_TIMEFRAME :
+     isUpperHourlyChartTimeframe ? UPPER_HOURLY_SWING_DETECTION_TIMEFRAME :
+     DAILY_SWING_DETECTION_TIMEFRAME
+string swingDetectionTimeframeLabel = isMinuteChartTimeframe ? "H1" :
+     isLowerHourlyChartTimeframe ? "H4" :
+     isUpperHourlyChartTimeframe ? "D1" :
+     "W1"
+
 [
      olderOpen,
      olderHigh,
@@ -839,7 +866,7 @@ if enableTarget and shouldAnalyzeBar
      isConfirmationDayIncluded
 ] = request.security(
      syminfo.tickerid,
-     DETECTION_TIMEFRAME,
+     swingDetectionTimeframe,
      [
           open[3],
           high[3],
@@ -860,8 +887,7 @@ if enableTarget and shouldAnalyzeBar
      gaps = barmerge.gaps_off,
      lookahead = barmerge.lookahead_on)
 
-bool isSupportedTimeframe = timeframe.isintraday and timeframe.in_seconds() <= timeframe.in_seconds(DETECTION_TIMEFRAME)
-bool isNewDetectionBar = timeframe.change(DETECTION_TIMEFRAME)
+bool isNewDetectionBar = timeframe.change(swingDetectionTimeframe)
 float matchingTolerance = matchingToleranceTicks * syminfo.mintick
 bool bodiesMatch = math.abs(olderClose - newerOpen) <= matchingTolerance
 
@@ -919,7 +945,7 @@ if shouldDetectSwings and isSwingHigh
     label.new(
          x = swingHighStartTime,
          y = swingHighLevel,
-         text = "SWING HIGH",
+         text = "SWING HIGH • " + swingDetectionTimeframeLabel,
          xloc = xloc.bar_time,
          yloc = yloc.price,
          color = color.new(swingHighColor, 100),
@@ -952,7 +978,7 @@ if shouldDetectSwings and isSwingLow
     label.new(
          x = swingLowStartTime,
          y = swingLowLevel,
-         text = "SWING LOW",
+         text = "SWING LOW • " + swingDetectionTimeframeLabel,
          xloc = xloc.bar_time,
          yloc = yloc.price,
          color = color.new(swingLowColor, 100),
