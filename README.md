@@ -13,7 +13,7 @@ przez organizatora autoryzowany.
 Wszystkie główne moduły można niezależnie włączać i wyłączać:
 
 - **Cel PSND**
-- **Swing High i Swing Low na H1**
+- **Swing High i Swing Low z dynamicznym interwałem źródłowym**
 - **Separatory czasu**
 - **PDH/PDL, PWH/PWL i PMH/PML**
 - **Fibonacci Clusters na podstawie PDH/PDL, PWH/PWL i PMH/PML**
@@ -52,18 +52,28 @@ celem.
 
 ## ↔️ Swing High i Swing Low
 
-Detekcja działa na interwałach intraday nie dłuższych niż `H1`. Dane wejściowe
-pochodzą z zakończonych świec `H1`, dzięki czemu analiza historyczna nie opiera
-się na bieżącej, niezakończonej świecy godzinowej.
+Detekcja działa na zakończonych świecach źródłowych dobieranych automatycznie do
+interwału wykresu:
 
-- **Swing High**: starsza świeca H1 jest wzrostowa, nowsza spadkowa,
+- wykresy minutowe (`< H1`) → źródło `H1`;
+- wykresy godzinowe od `H1` do `H3` → źródło `H4`;
+- wykresy godzinowe od `H4` wzwyż (intraday) → źródło `D1`;
+- wykresy dzienne (`D1` do `< W1`) → źródło `W1`.
+
+Na interwałach sekundowych, `W1` i wyższych moduł swingów nie jest aktywny.
+Dzięki pracy na zamkniętych świecach źródłowych analiza historyczna nie opiera
+się na bieżącej, niezakończonej świecy źródłowej.
+
+- **Swing High**: starsza świeca źródłowa jest wzrostowa, nowsza spadkowa,
   a kolejna świeca potwierdzająca również jest spadkowa.
-- **Swing Low**: starsza świeca H1 jest spadkowa, nowsza wzrostowa,
+- **Swing Low**: starsza świeca źródłowa jest spadkowa, nowsza wzrostowa,
   a kolejna świeca potwierdzająca również jest wzrostowa.
 - Zamknięcie starszej świecy jest porównywane z otwarciem nowszej.
 - Różnica dopasowania może być ustawiona jako tolerancja w tickach.
 - Dodatkowa świeca potwierdzająca nie podlega warunkowi dopasowania body.
 - Cena swing to ekstremum świecy mającej dłuższy właściwy knot w parze.
+- Etykieta pokazuje także interwał źródłowy, np. `SWING HIGH • H1` i
+  `SWING LOW • D1`.
 
 Kolor, styl i grubość linii można ustawiać oddzielnie dla Swing High i Swing Low.
 Długość obu linii jest wspólna i podawana w liczbie świec aktualnego interwału.
@@ -95,7 +105,7 @@ Przełącznik wpływa na:
 
 - cel PSND;
 - separatory czasu;
-- Swing High i Swing Low na H1;
+- Swing High i Swing Low;
 - PDH/PDL, PWH/PWL i PMH/PML;
 - Fibonacci Clusters;
 - ATR i ADR.
@@ -229,7 +239,7 @@ Wejścia są pogrupowane według zastosowania:
 - **Kalendarz — weekendy** — włączenie analizy sobót i niedziel;
 - **Czas — strefa** — wspólna strefa IANA dla dni, tygodni i miesięcy;
 - **Cel PSND — linia / etykieta** — prezentacja celu;
-- **Swingi H1** — tolerancja, linie oraz strefy Reversal;
+- **Swingi** — tolerancja, linie oraz strefy Reversal;
 - **Separatory czasu** — wygląd podziału czasu;
 - **Cena — poprzedni dzień / tydzień / miesiąc** — konfiguracja poziomów;
 - **Fibonacci Clusters** — poziomy Fibo, prostokąty Cluster, wielkość tekstu,
@@ -243,15 +253,17 @@ Wejścia są pogrupowane według zastosowania:
   Wskaźnik interpretuje dzień jako przedział rozpoczynający się o 00:00 w tej
   strefie, niezależnie od granicy sesyjnej świecy `"D"`.
 - Gdy analiza weekendów jest wyłączona, weekendowe świece nie zasilają żadnego
-  modułu kalendarzowego ani detekcji swingów H1.
+  modułu kalendarzowego ani detekcji swingów.
 - Na interwałach intraday mających świece przechodzące przez 00:00 przypisanie
   całej świecy wynika z czasu jej otwarcia. Dla precyzyjnej granicy dobowej
   zalecany jest interwał nie dłuższy niż H1.
 - Średnie ATR i ADR wykluczają bieżący dzień; jego wartości w tabeli mogą nadal
   zmieniać się wraz z ruchem ceny.
 - Wyniki zależą od historii, typów sesji i jakości danych konkretnego symbolu.
-- Swingi wymagają interwału nie dłuższego niż H1. Na interwałach wyższych nie są
-  wykrywane.
+- Swingi działają tylko na wykresach minutowych, godzinowych i dziennych poniżej
+  `W1`; interwały sekundowe, `W1` i wyższe nie są obsługiwane.
+- Źródło świec swingów jest dobierane automatycznie: `H1` dla minut,
+  `H4` dla `H1-H3`, `D1` dla `H4+` intraday oraz `W1` dla wykresów dziennych.
 - Poziomy Fibo korzystają z dostępnych, niezerowych zakresów poprzedniego dnia,
   tygodnia lub miesiąca. D/W są wyświetlane na interwałach odpowiednio
   intraday–D1 i intraday–W1, natomiast M tylko do `1M` włącznie.
